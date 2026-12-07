@@ -12,4 +12,8 @@ ignore = [
     # basic-toml (via age's i18n-embed-fl proc-macro): unmaintained, no vulnerability. Build
     # time only; drop once age moves off it (age 0.12.1 has not).
     "RUSTSEC-2026-0374",
+    # curve25519-dalek 4.1.3 (via pgp and age): wrong scalar products on the AVX-512 backend,
+    # which 4.x selects only in nightly builds; CI and release build on stable. Drop once pgp
+    # moves to curve25519-dalek 5.1+ (pgp 0.22.0 has not).
+    "RUSTSEC-2026-0620",
 ]
