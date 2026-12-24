@@ -1,6 +1,6 @@
 # Architecture decision records
 
-Agents: read this table, then open only the ADRs relevant to your task. The full spec is
+Agents: read this table, then open only the ADRs relevant to your task. The full spec, by section, is indexed in
 [`plan.md`](plan.md).
 
 | ADR | Title | Status | Decision |

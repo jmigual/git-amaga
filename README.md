@@ -309,7 +309,7 @@ file. Two branches that edit the same `members` file can conflict as text, and t
 refuses until you take either side (`git checkout --ours -- <paths> && git add <paths>`, or edit
 a `members` file and `git add` it) and run `git amaga rotate`. A secret's label travels with its
 file, so `git mv` keeps its partition.
-Details are in [plan.md](https://github.com/jmigual/git-amaga/blob/main/docs/adrs/plan.md) section 8.
+Details are in [commands.md](https://github.com/jmigual/git-amaga/blob/main/docs/spec/commands.md) section 8.
 
 ## Security model and limitations
 
@@ -340,7 +340,7 @@ Details are in [plan.md](https://github.com/jmigual/git-amaga/blob/main/docs/adr
 - Merging a branch that predates a removal brings secrets that are still under an older epoch;
   `status` reports them as stale and `rotate` flags every key of that epoch the new one lacks.
 - `dismiss` is a human assertion recorded in the audit log, not a check.
-- The full threat model is in [plan.md](https://github.com/jmigual/git-amaga/blob/main/docs/adrs/plan.md) section 4.
+- The full threat model is in [threat-model.md](https://github.com/jmigual/git-amaga/blob/main/docs/spec/threat-model.md).
 
 ## Using the library
 
