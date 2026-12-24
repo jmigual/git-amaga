@@ -68,6 +68,12 @@ pub(crate) enum Command {
         /// Plaintext or `.amaga` paths, or folders, to open (default: every secret).
         paths: Vec<String>,
     },
+    /// Show local plaintext edits that are not sealed yet.
+    Diff {
+        /// Plaintext or `.amaga` paths, or folders, to compare (default: every secret whose
+        /// plaintext exists).
+        paths: Vec<String>,
+    },
     /// Delete local plaintext once it is sealed.
     #[command(visible_alias = "shred")]
     Close {

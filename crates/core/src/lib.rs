@@ -6,6 +6,7 @@
 mod audit;
 mod commands;
 mod context;
+mod diff;
 mod dismiss;
 pub mod epoch;
 pub mod error;
@@ -31,6 +32,7 @@ mod status;
 pub mod users;
 
 pub use commands::{cmd_add, cmd_close, cmd_init, cmd_keygen, cmd_open, cmd_seal};
+pub use diff::cmd_diff;
 pub use dismiss::cmd_dismiss;
 pub use error::Error;
 pub use import::cmd_import_git_crypt;
@@ -38,9 +40,9 @@ pub use keyring::GpgKey;
 pub use list::{cmd_keys, cmd_partition_list, cmd_user_list};
 pub use membership::{cmd_rotate, cmd_user_add, cmd_user_add_key, cmd_user_remove};
 pub use outcome::{
-    EnrolledKey, Imported, KeyAdded, KeyReport, Level, LocalKey, Outcome, PartitionInfo,
-    PartitionList, PublicKey, Reencrypted, Rotation, SecretStatus, StatusReport, User, UserList,
-    Warning,
+    Diffs, EnrolledKey, Imported, KeyAdded, KeyReport, Level, LocalKey, Outcome, PartitionInfo,
+    PartitionList, PublicKey, Reencrypted, Rotation, SecretDiff, SecretStatus, StatusReport, User,
+    UserList, Warning,
 };
 pub use partition_commands::{
     cmd_partition_add, cmd_partition_create, cmd_partition_move, cmd_partition_remove,

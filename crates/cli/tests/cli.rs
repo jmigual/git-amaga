@@ -2436,3 +2436,34 @@ fn a_folder_argument_means_every_secret_in_it() {
     empty.assert_failure();
     assert!(String::from_utf8_lossy(&empty.stderr).contains("no managed secret in 'empty'"));
 }
+
+#[test]
+fn diff_shows_unsealed_edits_and_writes_nothing() {
+    let (repo, _identity) = repo_with_alice();
+    let path = |name: &str| repo.path().join(name);
+    for name in ["a.env", "b.env", "c.env"] {
+        std::fs::write(path(name), "x=1\n").unwrap();
+    }
+    repo.run(&["add", "a.env", "b.env", "c.env"])
+        .assert_success();
+    assert!(repo.run(&["diff"]).assert_success().stdout.is_empty());
+    std::fs::write(path("a.env"), "x=2\n").unwrap();
+    std::fs::write(path("b.env"), b"\xff").unwrap();
+    std::fs::remove_file(path("c.env")).unwrap();
+    let files = || std::fs::read_dir(repo.path()).unwrap().count();
+    let before = files();
+
+    let diff = repo.run(&["diff"]);
+
+    diff.assert_success();
+    assert_eq!(
+        String::from_utf8_lossy(&diff.stdout),
+        "--- a.env.amaga\n+++ a.env\n@@ -1 +1 @@\n-x=1\n+x=2\nb.env: binary contents differ\n"
+    );
+    assert_eq!(files(), before);
+    let one = repo.run(&["diff", "b.env"]);
+    assert_eq!(
+        String::from_utf8_lossy(&one.stdout),
+        "b.env: binary contents differ\n"
+    );
+}

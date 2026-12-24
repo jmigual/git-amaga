@@ -50,6 +50,7 @@ fn run(dir: Option<PathBuf>, command: Command) -> Result<ExitCode, Error> {
         Command::Open { force, paths } => {
             render::print_outcome("opened", git_amaga_core::cmd_open(dir, force, &paths)?)?;
         }
+        Command::Diff { paths } => render::print_diffs(&git_amaga_core::cmd_diff(dir, &paths)?)?,
         Command::Close { paths } => {
             render::print_outcome("closed", git_amaga_core::cmd_close(dir, &paths)?)?
         }

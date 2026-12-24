@@ -93,6 +93,25 @@ impl fmt::Display for Warning {
     }
 }
 
+/// One secret whose plaintext differs from its `.amaga` file.
+#[derive(Debug)]
+pub struct SecretDiff {
+    /// The plaintext path, relative to the directory the command ran in.
+    pub path: String,
+    /// The unified diff from the repository's contents to the local ones; `None` if either is not
+    /// text.
+    pub unified: Option<String>,
+}
+
+/// The result of `diff`.
+#[derive(Debug, Default)]
+pub struct Diffs {
+    /// The secrets that differ.
+    pub changed: Vec<SecretDiff>,
+    /// Problems that did not stop the command.
+    pub warnings: Vec<Warning>,
+}
+
 /// The result of `rotate` and `user remove`.
 #[derive(Debug, Default)]
 pub struct Rotation {

@@ -16,6 +16,7 @@ Part of the [git-amaga plan](../adrs/plan.md); section numbers are the plan's.
 | `clap` | `4.6.7` (`derive`) | CLI |
 | `serde` | `1.0.229` (`derive`) / `serde_json` `1.0.151` | header and audit line |
 | `sha2` | `0.10` | base hashes. 0.11.0 is the latest, but pin 0.10 because `age 0.12.1` already depends on it, so no second copy is compiled. |
+| `similar` | `3.3.0` (`std`, `text`) | `diff`; no dependencies |
 | `thiserror` | `2.0.21` | typed errors |
 | `tempfile` | `3.27.0` (dev-dependency only) | test repositories |
 
@@ -75,6 +76,7 @@ cmd_init(dir, name: &str, keys: &[String])     -> Result<Option<GpgKey>, Error>
 cmd_add(dir, force: bool, partition: Option<&str>, paths: &[String]) -> Result<Outcome, Error>   changed: `.amaga` paths (section 16)
 cmd_seal(dir, force: bool, paths: &[String])   -> Result<Outcome, Error>   changed: `.amaga` paths
 cmd_open(dir, force: bool, paths: &[String])   -> Result<Outcome, Error>   changed: plaintext paths
+cmd_diff(dir, paths: &[String])                -> Result<Diffs, Error>     compared in memory (ADR-0020)
 cmd_close(dir, paths: &[String])               -> Result<Outcome, Error>   changed: plaintext paths
 cmd_remove(dir, paths: &[String])              -> Result<Outcome, Error>   changed: `.amaga` paths
 cmd_rotate(dir, partitions: &[String])         -> Result<Rotation, Error>   (section 16)
@@ -149,6 +151,7 @@ first, then its lines.
 | init, user add | `{name}: GPG key {fpr} "{uid}"`, if the member has a GPG key, then `initialized with member {name}` or `added {name} to {partitions}` | |
 | add / seal / remove | `added` / `sealed` / `removed {path}` per changed path | `warning: {w}` per warning |
 | open / close | `opened` / `closed {path}` | `warning: {w}` |
+| diff | per secret that differs, a unified diff with the headers `--- {path}.amaga` and `+++ {path}`, or `{path}: binary contents differ` | `warning: {w}` |
 | rotate, user remove, partition remove | `re-encrypted {path}`, or `re-encrypted {path} (NEEDS ROTATION: exposed to {a, b})` | `warning: {w}` (section 16) |
 | dismiss | `dismissed {path}` per changed `.amaga` path | |
 | partition create, partition add | `created partition {p}: {members}`, `added {members} to partition {p}` | |

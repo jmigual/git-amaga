@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use git_amaga_core::partition::DEFAULT;
 use git_amaga_core::{
-    Error, GpgKey, Imported, KeyAdded, KeyReport, Level, Outcome, PartitionList, PublicKey,
+    Diffs, Error, GpgKey, Imported, KeyAdded, KeyReport, Level, Outcome, PartitionList, PublicKey,
     Rotation, StatusReport, UserList, Warning,
 };
 
@@ -41,6 +41,17 @@ pub(crate) fn print_outcome(verb: &str, outcome: Outcome) -> Result<(), Error> {
     print_warnings(&outcome.warnings);
     for path in &outcome.changed {
         out!("{verb} {path}")?;
+    }
+    Ok(())
+}
+
+pub(crate) fn print_diffs(diffs: &Diffs) -> Result<(), Error> {
+    print_warnings(&diffs.warnings);
+    for secret in &diffs.changed {
+        match &secret.unified {
+            Some(diff) => out!("{}", diff.trim_end_matches('\n'))?,
+            None => out!("{}: binary contents differ", secret.path)?,
+        }
     }
     Ok(())
 }

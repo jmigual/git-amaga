@@ -152,7 +152,7 @@ git amaga add secrets/prod.env      # encrypts it and git-ignores the plaintext
 git add -A && git commit -m "Add prod secrets"
 ```
 
-Edit a plaintext, then `git amaga seal` and commit the changed `.amaga` file.
+Edit a plaintext, check it with `git amaga diff`, then `git amaga seal` and commit the changed `.amaga` file.
 
 ## Team workflow
 
@@ -209,6 +209,7 @@ Use `git amaga <command>` or `git-amaga <command>`.
 | `add [--force] [--partition <p>] <path>…` | Encrypt a new secret and make sure its plaintext is ignored; the partition is `--partition`, else the `amaga-partition` attribute, else `default` |
 | `seal [--force] [<path>…]` | Re-encrypt local edits (alias `lock`) |
 | `open [--force] [<path>…]` | Decrypt secrets to local plaintext (alias `unlock`); the mode is the `amaga-mode` attribute, else the replaced file's, else 0600 |
+| `diff [<path>…]` | Show the edits that are not sealed yet; writes no decrypted copy |
 | `close [<path>…]` | Delete local plaintext that is already sealed (alias `shred`; deletes, does not overwrite) |
 | `status` | Members, partitions, per-secret state, problems and secrets that need rotation; exits 1 on errors |
 | `user list` | Every member with their keys and partitions, and which one is you; needs no key |

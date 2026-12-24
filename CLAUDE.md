@@ -12,7 +12,7 @@ plaintext. Members hold age keys or GPG keys (a custom `pgp` age stanza).
 - CLI: `crates/cli/src/cli.rs` clap definitions (also the source of the man pages,
   `crates/cli/examples/man.rs`) · `crates/cli/src/main.rs` dispatch and rendering of the core's results.
 - Core, under `crates/core/src/`: `lib.rs` module list and re-exports · `commands.rs` `keygen`,
-  `init`, `add`, `seal`, `open` and `close` · `status.rs` `status` · `dismiss.rs` `dismiss` ·
+  `init`, `add`, `seal`, `open` and `close` · `status.rs` `status` · `diff.rs` `diff` · `dismiss.rs` `dismiss` ·
   `epoch.rs` epoch files,
   wrap/unwrap · `partition.rs` `.amaga/partitions/` (members, `current-epoch` pointers, the
   `amaga-partition` attribute) · `membership.rs` `rotate`, `user add`, `user add-key` and `user remove`, and the
