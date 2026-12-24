@@ -180,6 +180,41 @@ pub struct PartitionList {
     pub warnings: Vec<Warning>,
 }
 
+/// A key whose secret half is on this computer.
+#[derive(Debug)]
+pub struct LocalKey {
+    /// Its public key.
+    pub key: PublicKey,
+    /// The identity file that holds it; `None` for a gpg key.
+    pub path: Option<String>,
+    /// Whether it is a revoked, expired or disabled gpg key, which cannot be added.
+    pub unusable: bool,
+    /// The member it belongs to.
+    pub user: Option<String>,
+}
+
+/// A key a member has in the repository.
+#[derive(Debug)]
+pub struct EnrolledKey {
+    /// The member's name.
+    pub user: String,
+    /// Their public key.
+    pub key: PublicKey,
+    /// Whether its secret half is on this computer.
+    pub local: bool,
+}
+
+/// The result of `keys`.
+#[derive(Debug)]
+pub struct KeyReport {
+    /// The keys on this computer: the identity file's, then the gpg keyring's.
+    pub local: Vec<LocalKey>,
+    /// The members' keys; `None` outside an initialized repository.
+    pub enrolled: Option<Vec<EnrolledKey>>,
+    /// Problems that did not stop the command.
+    pub warnings: Vec<Warning>,
+}
+
 /// How serious a secret's status is; the derived order puts errors first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {

@@ -31,6 +31,7 @@ fn run(dir: Option<PathBuf>, command: Command) -> Result<ExitCode, Error> {
             let public = git_amaga_core::cmd_keygen(dir, path.as_deref())?;
             render::print_keygen(&public.to_string())?;
         }
+        Command::Keys => render::print_keys(&git_amaga_core::cmd_keys(dir)?)?,
         Command::Init { name, keys } => {
             let gpg = git_amaga_core::cmd_init(dir, &name, &keys)?;
             render::print_initialized(&name, gpg)?;

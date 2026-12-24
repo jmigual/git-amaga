@@ -25,6 +25,8 @@ pub(crate) enum Command {
         /// Where to write the identity (default: ~/.config/git-amaga/identity.txt).
         path: Option<PathBuf>,
     },
+    /// Show the keys on this computer and the keys in this repository, and which ones match.
+    Keys,
     /// Initialize this repository: create the first member and the managed state.
     Init {
         /// The new member's name.

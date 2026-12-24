@@ -1,14 +1,17 @@
-//! `user list` and `partition list` (plan 7, ADR-0020). They read only the committed files, so
-//! they work for someone who is not a member and never decrypt.
+//! `user list`, `partition list` and `keys` (plan 7, ADR-0020). They read only the committed files
+//! and list the local keys, so they work for someone who is not a member and never decrypt.
 
 use std::path::Path;
 
 use crate::context::load_membership;
 use crate::files::read_repo_file;
-use crate::outcome::{PartitionInfo, PartitionList, PublicKey, User, UserList, Warning};
+use crate::outcome::{
+    EnrolledKey, KeyReport, LocalKey, PartitionInfo, PartitionList, PublicKey, User, UserList,
+    Warning,
+};
 use crate::selection::all_secret_paths;
 use crate::users::{Member, Members};
-use crate::{Error, git, gpg, identity, partition, paths, secret};
+use crate::{Error, git, gpg, identity, keyring, partition, paths, secret, users};
 
 /// `git-amaga user list` (plan 7): every member, their keys and partitions.
 pub fn cmd_user_list(dir: &Path) -> Result<UserList, Error> {
@@ -93,4 +96,71 @@ pub fn cmd_partition_list(dir: &Path) -> Result<PartitionList, Error> {
         partitions: found,
         warnings,
     })
+}
+
+/// `git-amaga keys` (plan 7): the keys on this computer and the keys in the repository, matched.
+/// Works outside a repository too.
+pub fn cmd_keys(dir: &Path) -> Result<KeyReport, Error> {
+    let mut warnings = Vec::new();
+    let mut local = Vec::new();
+    if let Some((path, identities)) = identity::load_configured(dir)? {
+        local.extend(identities.iter().map(|identity| LocalKey {
+            key: PublicKey::Age(identity.to_public().to_string()),
+            path: Some(path.display().to_string()),
+            unusable: false,
+            user: None,
+        }));
+    }
+    match keyring::secret_keys() {
+        Ok(keys) => local.extend(keys.into_iter().map(|key| LocalKey {
+            key: PublicKey::Gpg {
+                fpr: key.fpr,
+                uid: key.uid,
+            },
+            path: None,
+            unusable: key.unusable,
+            user: None,
+        })),
+        // gpg is optional (ADR-0002).
+        Err(Error::GpgNotFound) => {}
+        Err(e) => warnings.push(Warning::GpgKeyringUnavailable(e)),
+    }
+
+    let members = match git::toplevel(dir).and_then(|root| users::load(&root.join(".amaga/users")))
+    {
+        Ok(members) => Some(members),
+        Err(Error::NotAGitRepo | Error::NotInitialized) => None,
+        Err(e) => return Err(e),
+    };
+    let enrolled = members.map(|members| {
+        let mut enrolled = Vec::new();
+        for (user, member) in &members {
+            for key in public_keys(member) {
+                let mut found = false;
+                for own in local.iter_mut().filter(|own| same_key(&own.key, &key)) {
+                    own.user = Some(user.clone());
+                    found = true;
+                }
+                enrolled.push(EnrolledKey {
+                    user: user.clone(),
+                    key,
+                    local: found,
+                });
+            }
+        }
+        enrolled
+    });
+    Ok(KeyReport {
+        local,
+        enrolled,
+        warnings,
+    })
+}
+
+// The user ID is only a label: a key can gain one after it was added.
+fn same_key(a: &PublicKey, b: &PublicKey) -> bool {
+    match (a, b) {
+        (PublicKey::Gpg { fpr: a, .. }, PublicKey::Gpg { fpr: b, .. }) => a == b,
+        _ => a == b,
+    }
 }

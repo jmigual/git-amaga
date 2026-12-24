@@ -6,8 +6,8 @@ use std::process::ExitCode;
 
 use git_amaga_core::partition::DEFAULT;
 use git_amaga_core::{
-    Error, GpgKey, Imported, Level, Outcome, PartitionList, PublicKey, Rotation, StatusReport,
-    UserList, Warning,
+    Error, GpgKey, Imported, KeyReport, Level, Outcome, PartitionList, PublicKey, Rotation,
+    StatusReport, UserList, Warning,
 };
 
 // `println!` panics when the reader has gone away (`git amaga status | head`); the command has
@@ -27,7 +27,7 @@ fn print_line(line: Arguments) -> Result<(), Error> {
 
 pub(crate) fn print_keygen(public: &str) -> Result<(), Error> {
     out!("{public}")?;
-    eprintln!("to join a repository, send this to a member: git-amaga user add <name> {public}");
+    print_join_line(public);
     Ok(())
 }
 
@@ -109,6 +109,60 @@ pub(crate) fn print_users(list: &UserList) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+pub(crate) fn print_keys(report: &KeyReport) -> Result<(), Error> {
+    print_warnings(&report.warnings);
+    out!("on this computer:")?;
+    if report.local.is_empty() {
+        out!("  none; `git-amaga keygen` creates one")?;
+    }
+    for own in &report.local {
+        let mut line = describe_key(&own.key);
+        if let Some(path) = &own.path {
+            line.push_str(&format!(" ({path})"));
+        }
+        if own.unusable {
+            line.push_str(" (revoked, expired or disabled)");
+        }
+        match (&own.user, &report.enrolled) {
+            (Some(user), _) => out!("  {line}: {user} (you)")?,
+            (None, Some(_)) => out!("  {line}: not in this repository")?,
+            (None, None) => out!("  {line}")?,
+        }
+    }
+    let Some(enrolled) = &report.enrolled else {
+        return out!("no git-amaga repository here");
+    };
+    out!("in this repository:")?;
+    for key in enrolled {
+        let here = if key.local { ": on this computer" } else { "" };
+        out!("  {} {}{here}", key.user, describe_key(&key.key))?;
+    }
+    if !enrolled.iter().any(|key| key.local) {
+        print_join_hint(report);
+    }
+    Ok(())
+}
+
+// What someone who is not a member yet sends to one.
+fn print_join_hint(report: &KeyReport) {
+    let mut gpg = None;
+    for own in report.local.iter().filter(|own| !own.unusable) {
+        match &own.key {
+            PublicKey::Age(key) => return print_join_line(key),
+            PublicKey::Gpg { fpr, .. } => gpg = gpg.or(Some(fpr)),
+        }
+    }
+    if let Some(fpr) = gpg {
+        eprintln!(
+            "to join this repository, send a member the output of: gpg --armor --export --export-options export-minimal {fpr}"
+        );
+    }
+}
+
+fn print_join_line(key: &str) {
+    eprintln!("to join a repository, send this to a member: git-amaga user add <name> {key}");
 }
 
 pub(crate) fn print_partitions(list: &PartitionList) -> Result<(), Error> {

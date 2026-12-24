@@ -7,13 +7,17 @@ Change 11 dropped `user list` because `status` shows the members. In use that wa
 - `status` needs an identity that is a member, and unwraps epochs, so a GPG member may be asked
   for a PIN. Someone who is about to join cannot run it.
 - It prints names and key types, but no key, so a member cannot check whose key is enrolled.
+- Nothing answers "why can I not open this?": no command shows which local keys the tool sees.
 - It does not say which member the caller is, and it does not group the secrets by partition.
 
 ## Decision
 - `user list` prints every member with their public keys and partitions, and marks the caller.
 - `partition list` prints every partition with its members and secrets.
-- Both read only committed files and the readable labels. They need no identity, decrypt nothing
-  and write nothing. A gpg keyring that cannot be listed is a warning.
+- `keys` prints the keys whose secret half is on this computer (the configured identity file and
+  `gpg --list-secret-keys`) and the members' keys, and marks the matches. It works outside a
+  repository. When nothing matches, it says what to send to a member.
+- All of them read only committed files, the readable labels and the local key lists. They need no identity, decrypt nothing
+  (so no PIN) and write nothing. A gpg keyring that cannot be listed is a warning.
 - Keys are printed in full, because a shortened key cannot be compared safely.
 
 ## Alternatives considered

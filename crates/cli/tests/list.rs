@@ -1,10 +1,10 @@
-//! The commands that only read: `user list` and `partition list` (ADR-0020).
+//! The commands that only read: `user list`, `partition list` and `keys` (ADR-0020).
 
 mod common;
 
 use std::process::Output;
 
-use common::{OutputExt, Repo, repo_with_alice, run_as, second_identity};
+use common::{GpgHome, OutputExt, Repo, repo_with_alice, run_as, second_identity};
 
 fn stdout(output: &Output) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
@@ -92,4 +92,77 @@ fn partition_list_warns_about_a_secret_without_a_label() {
     list.assert_success();
     let stderr = String::from_utf8_lossy(&list.stderr);
     assert!(stderr.contains("skipping 'broken.env.amaga'"), "{stderr}");
+}
+
+#[test]
+fn keys_matches_the_identity_file_with_the_members() {
+    let (repo, identity) = repo_with_alice();
+    let (bob_key, _) = second_identity(&repo, "bob");
+    let (stranger_key, stranger_config) = second_identity(&repo, "stranger");
+    repo.run(&["user", "add", "bob", &bob_key]).assert_success();
+    let alice_key = key_of(&repo, "alice");
+
+    let keys = repo.run(&["keys"]);
+    keys.assert_success();
+    assert_eq!(
+        stdout(&keys),
+        format!(
+            "on this computer:\n  age {alice_key} ({}): alice (you)\n\
+             in this repository:\n  alice age {alice_key}: on this computer\n  bob age {bob_key}\n",
+            identity.display()
+        )
+    );
+    assert!(keys.stderr.is_empty());
+
+    let keys = run_as(&repo, &stranger_config, &["keys"]);
+    keys.assert_success();
+    assert!(stdout(&keys).contains("): not in this repository\n"));
+    let stderr = String::from_utf8_lossy(&keys.stderr);
+    assert!(
+        stderr.contains(&format!("git-amaga user add <name> {stranger_key}")),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn keys_works_outside_a_repository_and_without_a_key() {
+    let repo = Repo::new();
+    let outside = tempfile::tempdir().unwrap();
+
+    for cwd in [repo.path(), outside.path()] {
+        let keys = repo.run_in(cwd, &["keys"]);
+        keys.assert_success();
+        assert_eq!(
+            stdout(&keys),
+            "on this computer:\n  none; `git-amaga keygen` creates one\n\
+             no git-amaga repository here\n"
+        );
+    }
+}
+
+#[test]
+fn keys_lists_the_gpg_keyring() {
+    let Some(gpg) = GpgHome::new("keys_lists_the_gpg_keyring") else {
+        return;
+    };
+    let (repo, _identity) = repo_with_alice();
+    let member = gpg.generate_key("Carol <carol@example.invalid>");
+    let other = gpg.generate_key("Other <other@example.invalid>");
+    repo.run_with_env(&["user", "add", "carol", &member], &gpg.env())
+        .assert_success();
+
+    let list = stdout(&repo.run_with_env(&["keys"], &gpg.env()));
+
+    let carol = format!("gpg {member} \"Carol <carol@example.invalid>\"");
+    assert!(
+        list.contains(&format!("  {carol}: carol (you)\n")),
+        "{list}"
+    );
+    assert!(
+        list.contains(&format!("  carol {carol}: on this computer\n")),
+        "{list}"
+    );
+    let other =
+        format!("  gpg {other} \"Other <other@example.invalid>\": not in this repository\n");
+    assert!(list.contains(&other), "{list}");
 }

@@ -70,6 +70,7 @@ modules: `audit`, `commands`, `context`, `dismiss` and `status` (section 15), `f
 
 ```text
 cmd_keygen(dir, path: Option<&Path>)           -> Result<age::x25519::Recipient, Error>
+cmd_keys(dir)                                  -> Result<KeyReport, Error>     works outside a repository (ADR-0020)
 cmd_init(dir, name: &str, keys: &[String])     -> Result<Option<GpgKey>, Error>
 cmd_add(dir, force: bool, partition: Option<&str>, paths: &[String]) -> Result<Outcome, Error>   changed: `.amaga` paths (section 16)
 cmd_seal(dir, force: bool, paths: &[String])   -> Result<Outcome, Error>   changed: `.amaga` paths
@@ -143,6 +144,7 @@ first, then its lines.
 | Command | stdout | stderr |
 |---------|--------|--------|
 | keygen | `{public}` | `to join a repository, send this to a member: git-amaga user add <name> {public}` |
+| keys | `on this computer:`, then per key `  {key} ({identity path}): {member} (you)` or `…: not in this repository`; `in this repository:`, then `  {member} {key}` with `: on this computer` on a match; or `no git-amaga repository here` | `warning: {w}`; what to send to a member, if no key matches |
 | init, user add | `{name}: GPG key {fpr} "{uid}"`, if the member has a GPG key, then `initialized with member {name}` or `added {name} to {partitions}` | |
 | add / seal / remove | `added` / `sealed` / `removed {path}` per changed path | `warning: {w}` per warning |
 | open / close | `opened` / `closed {path}` | `warning: {w}` |

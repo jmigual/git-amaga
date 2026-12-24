@@ -201,6 +201,7 @@ Use `git amaga <command>` or `git-amaga <command>`.
 | Command | What it does |
 |---------|--------------|
 | `keygen [PATH]` | Create an age identity (default `~/.config/git-amaga/identity.txt`) and print its public key |
+| `keys` | The keys on this computer and the members' keys, and which ones match; asks for no PIN |
 | `init <name> [KEY…]` | Set up the repository with you as the first member; without a `KEY` it uses your age identity |
 | `add [--force] [--partition <p>] <path>…` | Encrypt a new secret and make sure its plaintext is ignored; the partition is `--partition`, else the `amaga-partition` attribute, else `default` |
 | `seal [--force] [<path>…]` | Re-encrypt local edits (alias `lock`) |
