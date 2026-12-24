@@ -31,6 +31,10 @@ pub(crate) fn print_keygen(public: &str) -> Result<(), Error> {
     Ok(())
 }
 
+pub(crate) fn print_script(script: &str) -> Result<(), Error> {
+    out!("{}", script.trim_end())
+}
+
 fn print_warnings(warnings: &[Warning]) {
     for warning in warnings {
         eprintln!("warning: {warning}");

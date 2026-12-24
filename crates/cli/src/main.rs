@@ -114,6 +114,7 @@ fn run(dir: Option<PathBuf>, command: Command) -> Result<ExitCode, Error> {
         Command::ImportGitCrypt { names } => {
             render::print_imported(git_amaga_core::cmd_import_git_crypt(dir, &names)?)?
         }
+        Command::Completions { shell } => render::print_script(&cli::completions(shell))?,
         Command::Status => return render::print_status(&git_amaga_core::cmd_status(dir)?),
     }
     Ok(ExitCode::SUCCESS)

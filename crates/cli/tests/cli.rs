@@ -2467,3 +2467,31 @@ fn diff_shows_unsealed_edits_and_writes_nothing() {
         "b.env: binary contents differ\n"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn bash_completes_git_amaga_subcommands() {
+    let repo = Repo::new();
+    let script = repo.run(&["completions", "bash"]);
+    script.assert_success();
+    let path = repo.path().join("completions.bash");
+    std::fs::write(&path, &script.stdout).unwrap();
+    let complete = r#"
+        source "$1"; shift
+        COMP_WORDS=("$@"); COMP_CWORD=$(($# - 1))
+        _git_amaga
+        echo "${COMPREPLY[*]}"
+    "#;
+
+    for (words, expected) in [
+        (["git", "amaga", "comp"].as_slice(), "completions"),
+        (&["git", "amaga", "user", "add"], "add add-key"),
+        (&["git", "amaga", "partition", "cr"], "create"),
+    ] {
+        let mut args = vec!["--norc", "-c", complete, "bash", path.to_str().unwrap()];
+        args.extend(words);
+        let output = repo.run_tool("bash", &args, &[]);
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert_eq!(stdout.trim(), expected, "{words:?}: {output:?}");
+    }
+}

@@ -16,6 +16,7 @@ Part of the [git-amaga plan](../adrs/plan.md); section numbers are the plan's.
 | `clap` | `4.6.7` (`derive`) | CLI |
 | `serde` | `1.0.229` (`derive`) / `serde_json` `1.0.151` | header and audit line |
 | `sha2` | `0.10` | base hashes. 0.11.0 is the latest, but pin 0.10 because `age 0.12.1` already depends on it, so no second copy is compiled. |
+| `clap_complete` | `4.6.12` | `completions` |
 | `similar` | `3.3.0` (`std`, `text`) | `diff`; no dependencies |
 | `thiserror` | `2.0.21` | typed errors |
 | `tempfile` | `3.27.0` (dev-dependency only) | test repositories |
@@ -161,6 +162,7 @@ first, then its lines.
 | partition move | `moved {path}` per changed `.amaga` path | |
 | import-git-crypt | `{name}: GPG key {fpr} "{uid}"` per new member, then `imported {path}` per `.amaga` | `warning: {w}`, the history warning last |
 | status | `members: {members}`, then `partition {p}: {names joined by ", "}` per partition, then `{ERROR\|WARN\|ok} {path}: {messages joined by "; "}`, with ` ({partition})` after the path outside `default` | `warning: {w}`; if n > 0, `error: status found problems with {n} secret(s)` and exit 1 |
+| completions | the script | |
 | any error | | `error: {e}`, exit 1 (clap usage errors unchanged, exit 2) |
 
 Tokens the integration tests assert, none of which change:

@@ -139,6 +139,21 @@ instead):
 mkdir -p ~/.local/share/man/man1 && curl -fsSL https://github.com/jmigual/git-amaga/releases/latest/download/git-amaga-man.tar.gz | tar -xz -C ~/.local/share/man/man1
 ```
 
+**Tab completion**, for both `git-amaga` and `git amaga`:
+
+```sh
+# bash (git amaga needs git's own completion too)
+mkdir -p ~/.local/share/bash-completion/completions
+git-amaga completions bash > ~/.local/share/bash-completion/completions/git-amaga
+echo 'source ~/.local/share/bash-completion/completions/git-amaga' >> ~/.bashrc
+# zsh: any directory in $fpath, before compinit runs
+mkdir -p ~/.zfunc && git-amaga completions zsh > ~/.zfunc/_git-amaga
+# fish
+git-amaga completions fish > ~/.config/fish/completions/git-amaga.fish
+```
+
+For zsh, `~/.zshrc` needs `fpath=(~/.zfunc $fpath)` before `compinit`.
+
 The library is published as [`git-amaga-core`](https://docs.rs/git-amaga-core).
 
 ## Quick start
@@ -224,6 +239,7 @@ Use `git amaga <command>` or `git-amaga <command>`.
 | `partition move <p> <path>…` | Move secrets into partition `p`, flagging members of the old key that `p` lacks |
 | `import-git-crypt [--name <FPR>=<name>]…` | Migrate an unlocked git-crypt repository (see [Migrating from git-crypt](#migrating-from-git-crypt)) |
 | `dismiss [--user <name>]… [<path>…]` | Clear `NEEDS ROTATION` for those members (default all) and secrets (default all) without changing the plaintext; needs a path or `--user`; recorded in the audit log |
+| `completions <shell>` | Print a completion script for `bash`, `zsh`, `fish`, `powershell` or `elvish` (see [Install](#install)) |
 | `remove <path>…` | Stop managing a secret: deletes the `.amaga` file only, and the plaintext must be open and in sync so you keep a copy |
 
 A `<path>` can be a folder, except for `add`: it means every secret in that folder.

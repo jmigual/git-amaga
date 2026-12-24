@@ -2,7 +2,8 @@
 
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
+use clap_complete::Shell;
 
 #[derive(Parser)]
 #[command(
@@ -119,6 +120,11 @@ pub(crate) enum Command {
     },
     /// Show the members and the state and problems of every secret.
     Status,
+    /// Print a shell completion script.
+    Completions {
+        /// The shell to print it for.
+        shell: Shell,
+    },
 }
 
 #[derive(Subcommand)]
@@ -190,6 +196,29 @@ pub(crate) enum PartitionCommand {
         #[arg(required = true)]
         members: Vec<String>,
     },
+}
+
+// git's bash completion calls `_git_amaga` for `git amaga`; the generated function wants
+// `git-amaga` as the first word. zsh and fish find `git-amaga`'s own completion.
+const BASH_GIT_SUBCOMMAND: &str = r#"
+_git_amaga() {
+    local i=${__git_cmd_idx:-1}
+    COMP_WORDS=(git-amaga "${COMP_WORDS[@]:i+1}")
+    COMP_CWORD=$((COMP_CWORD - i))
+    _git__amaga git-amaga "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD-1]}"
+}
+"#;
+
+pub(crate) fn completions(shell: Shell) -> String {
+    let mut script = Vec::new();
+    clap_complete::generate(shell, &mut Cli::command(), "git-amaga", &mut script);
+    let mut script = String::from_utf8_lossy(&script).into_owned();
+    if shell == Shell::Bash {
+        // clap_complete 4.6 spells the `-` of a binary's name in two ways, so subcommands never match.
+        script = script.replace("git__subcmd__amaga", "git__amaga");
+        script.push_str(BASH_GIT_SUBCOMMAND);
+    }
+    script
 }
 
 #[cfg(test)]
