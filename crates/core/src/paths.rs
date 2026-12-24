@@ -174,6 +174,17 @@ pub fn resolve_arg(prefix: &str, arg: &str) -> Result<SecretPath, Error> {
     })
 }
 
+/// `path` (repository-relative) as seen from `prefix`, as git prints paths: the inverse of
+/// [`repo_relative`].
+pub fn relative_to(prefix: &str, path: &str) -> String {
+    let from: Vec<&str> = prefix.split_terminator('/').collect();
+    let to: Vec<&str> = path.split('/').collect();
+    let common = (from.iter().zip(&to[..to.len() - 1]))
+        .take_while(|(a, b)| a == b)
+        .count();
+    "../".repeat(from.len() - common) + &to[common..].join("/")
+}
+
 const GITIGNORE_BEGIN: &[u8] = b"# BEGIN git-amaga";
 const GITIGNORE_END: &[u8] = b"# END git-amaga";
 
@@ -290,6 +301,21 @@ pub fn ensure_lines_present(path: &Path, lines: &[&str]) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn relative_to_inverts_repo_relative() {
+        for (prefix, path, expected) in [
+            ("", "a/b.env", "a/b.env"),
+            ("a/", "a/b.env", "b.env"),
+            ("a/", "ab/c.env", "../ab/c.env"),
+            ("a/b/", "a/c.env", "../c.env"),
+            ("a/b/", "d.env", "../../d.env"),
+            ("a/", "a", "../a"),
+        ] {
+            assert_eq!(relative_to(prefix, path), expected);
+            assert_eq!(repo_relative(prefix, expected).unwrap(), path);
+        }
+    }
 
     #[test]
     fn resolve_arg_handles_plaintext_and_ciphertext_forms() {

@@ -135,7 +135,7 @@ pub enum Level {
 pub struct SecretStatus {
     /// The worst level among the messages.
     pub level: Level,
-    /// The `.amaga` path.
+    /// The `.amaga` path, relative to the directory the command ran in, as in the messages.
     pub path: String,
     /// The partition in the label; empty when the label could not be read.
     pub partition: String,

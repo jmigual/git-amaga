@@ -80,7 +80,7 @@ Ceiling: all secrets are held in memory at once. Stream per file if anyone store
 
 ### 7.2 `status`
 
-Requires an identity. Prints the members, then `partition <p>: <names>` for every partition, then one line per secret, problems first. A secret outside `default` is shown as `<path> (<p>)`, so a single-partition repository prints its secret lines as before. The current epoch of each partition the actor is in is unwrapped once, when the first of its secrets needs it. A failure becomes that secret's error, not an abort, so other partitions are still reported.
+Requires an identity. Prints the members, then `partition <p>: <names>` for every partition, then one line per secret, problems first. Paths are relative to the directory it runs in, like `git status`, so they can be pasted into another command; every other command prints repository-relative paths. A secret outside `default` is shown as `<path> (<p>)`, so a single-partition repository prints its secret lines as before. The current epoch of each partition the actor is in is unwrapped once, when the first of its secrets needs it. A failure becomes that secret's error, not an abort, so other partitions are still reported.
 
 **Errors (exit 1):**
 - Invalid user or partition files (a load error, as for every command).

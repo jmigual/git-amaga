@@ -41,7 +41,7 @@ pub fn cmd_status(dir: &Path) -> Result<StatusReport, Error> {
     {
         statuses.push(SecretStatus {
             level: Level::Error,
-            path: path.clone(),
+            path: paths::relative_to(&ctx.prefix, path),
             partition: String::new(),
             messages: vec![UNMERGED.into()],
         });
@@ -101,20 +101,19 @@ fn secret_status(
     let mut ok = "in sync";
     let mut partition = String::new();
     let plaintext = &sp.plaintext;
+    let shown = &paths::relative_to(&ctx.prefix, plaintext);
 
     if !checks.text_unset.contains(&sp.ciphertext) {
         errors.push("`text` attribute is not unset; add `*.amaga binary` to .gitattributes".into());
     }
     if checks.tracked.contains(plaintext) {
-        let fix = format!("run `git rm --cached -- {plaintext}`");
-        errors.push(format!(
-            "CRITICAL plaintext '{plaintext}' is tracked; {fix}"
-        ));
+        let fix = format!("run `git rm --cached -- {shown}`");
+        errors.push(format!("CRITICAL plaintext '{shown}' is tracked; {fix}"));
     }
     if !checks.ignored.contains(plaintext) {
         let fix = "run `git-amaga seal` or `open`, or add it to .gitignore";
         errors.push(format!(
-            "CRITICAL plaintext '{plaintext}' is not ignored; {fix}"
+            "CRITICAL plaintext '{shown}' is not ignored; {fix}"
         ));
     }
 
@@ -130,9 +129,9 @@ fn secret_status(
             Ok((ciphertext, label)) => {
                 partition = label;
                 let value = checks.partition_attr[plaintext].clone();
-                match partition::attribute_value(plaintext, value) {
+                match partition::attribute_value(shown, value) {
                     Ok(Some(attr)) if attr != partition => errors.push(format!(
-                        "in partition {partition}, but .gitattributes says {attr}; run git-amaga partition move {attr} {plaintext}, or fix .gitattributes"
+                        "in partition {partition}, but .gitattributes says {attr}; run git-amaga partition move {attr} {shown}, or fix .gitattributes"
                     )),
                     Ok(_) => {}
                     Err(e) => errors.push(e.to_string()),
@@ -159,7 +158,7 @@ fn secret_status(
     }
     SecretStatus {
         level,
-        path: sp.ciphertext.clone(),
+        path: paths::relative_to(&ctx.prefix, &sp.ciphertext),
         partition,
         messages: errors,
     }
@@ -174,6 +173,7 @@ fn decrypted_messages(
     warnings: &mut Vec<String>,
 ) -> &'static str {
     let plaintext = &sp.plaintext;
+    let shown = &paths::relative_to(&ctx.prefix, plaintext);
     let mut ok = "in sync";
     match ctx.decrypt(&sp.ciphertext, ciphertext) {
         Err(e) => errors.push(without_path(e)),
@@ -199,14 +199,17 @@ fn decrypted_messages(
                 warnings.push(format!("NEEDS ROTATION: exposed to {}", names.join(", ")));
             }
             match read_plaintext(&ctx.root, plaintext) {
-                Err(e) => errors.push(e.to_string()),
+                Err(Error::NotARegularFile(_)) => {
+                    errors.push(Error::NotARegularFile(shown.clone()).to_string())
+                }
+                Err(e) => errors.push(format!("{shown}: {}", without_path(e))),
                 Ok(local) => {
                     let base = ctx.base.get(plaintext).copied();
                     let state = secret::plaintext_state(local.as_deref(), &body, base);
                     if state == secret::PlaintextState::Closed {
                         ok = "closed";
                     }
-                    errors.extend(state_problem(plaintext, state));
+                    errors.extend(state_problem(shown, state));
                 }
             }
         }
