@@ -29,7 +29,7 @@ pub fn cmd_status(dir: &Path) -> Result<StatusReport, Error> {
         }
     }
     let mut statuses = Vec::new();
-    let secrets = all_secret_paths(&ctx, false, &mut warnings)?;
+    let secrets = all_secret_paths(&ctx, "", false, &mut warnings)?;
     let checks = GitChecks::load(&ctx.root, &secrets)?;
     for sp in &secrets {
         statuses.push(secret_status(&ctx, sp, &unmerged, &checks));

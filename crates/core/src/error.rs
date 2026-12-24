@@ -162,6 +162,9 @@ pub enum Error {
     #[error("'{0}' is not a managed secret; use `add`")]
     NotManagedSecret(String),
 
+    #[error("there is no managed secret in '{0}'")]
+    NoSecretsInFolder(String),
+
     #[error(
         "'{0}' already exists in git history; run `git checkout <rev> -- {0}` then `seal` to keep its exposure history, or rerun `add` with --force to drop it"
     )]

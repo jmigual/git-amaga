@@ -218,6 +218,8 @@ Use `git amaga <command>` or `git-amaga <command>`.
 | `dismiss [--user <name>]… [<path>…]` | Clear `NEEDS ROTATION` for those members (default all) and secrets (default all) without changing the plaintext; needs a path or `--user`; recorded in the audit log |
 | `remove <path>…` | Stop managing a secret: deletes the `.amaga` file only, and the plaintext must be open and in sync so you keep a copy |
 
+A `<path>` can be a folder, except for `add`: it means every secret in that folder.
+
 Global option: `-C <path>` (`--repo <path>`) runs any command as if started in `<path>`, like
 `git -C`; relative paths and `KEY` files then resolve against it.
 

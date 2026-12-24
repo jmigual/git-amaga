@@ -51,7 +51,7 @@ pub(crate) enum Command {
         /// Seal an `Outdated`/`Conflict` plaintext, overwriting the repository version.
         #[arg(long)]
         force: bool,
-        /// Plaintext or `.amaga` paths to seal (default: every secret whose plaintext exists).
+        /// Plaintext or `.amaga` paths, or folders, to seal (default: every secret whose plaintext exists).
         paths: Vec<String>,
     },
     /// Decrypt secrets to local plaintext.
@@ -63,18 +63,18 @@ pub(crate) enum Command {
         /// Discard local edits and take the repository version.
         #[arg(long)]
         force: bool,
-        /// Plaintext or `.amaga` paths to open (default: every secret).
+        /// Plaintext or `.amaga` paths, or folders, to open (default: every secret).
         paths: Vec<String>,
     },
     /// Delete local plaintext once it is sealed.
     #[command(visible_alias = "shred")]
     Close {
-        /// Plaintext or `.amaga` paths to close (default: every secret whose plaintext exists).
+        /// Plaintext or `.amaga` paths, or folders, to close (default: every secret whose plaintext exists).
         paths: Vec<String>,
     },
     /// Stop managing secrets: delete their `.amaga` files but keep the plaintext.
     Remove {
-        /// Plaintext or `.amaga` paths to remove.
+        /// Plaintext or `.amaga` paths, or folders, to remove.
         #[arg(required = true)]
         paths: Vec<String>,
     },
@@ -99,7 +99,7 @@ pub(crate) enum Command {
         /// Members to dismiss (with paths only: every member flagged in those secrets).
         #[arg(long = "user", value_name = "NAME")]
         users: Vec<String>,
-        /// Plaintext or `.amaga` paths (with --user only: every secret).
+        /// Plaintext or `.amaga` paths, or folders (with --user only: every secret).
         paths: Vec<String>,
     },
     /// Migrate an unlocked git-crypt repository: its files become secrets and its key holders
@@ -157,7 +157,7 @@ pub(crate) enum PartitionCommand {
     Move {
         /// The target partition.
         name: String,
-        /// Plaintext or `.amaga` paths to move.
+        /// Plaintext or `.amaga` paths, or folders, to move.
         #[arg(required = true)]
         paths: Vec<String>,
     },

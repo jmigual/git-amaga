@@ -120,10 +120,10 @@ fn is_ntfs_alias(component: &str) -> bool {
     stem == ".git" || stem == ".amaga" || short("git") || short("amaga")
 }
 
-/// Maps a `<path>` argument (plaintext or `.amaga` form) to repository-relative paths (plan 7):
-/// resolved against `prefix`; rejects paths outside the repo, with control characters, under
-/// `.git/`/`.amaga/`, or whose plaintext name ends in `.amaga`/`.amaga-tmp`.
-pub fn resolve_arg(prefix: &str, arg: &str) -> Result<SecretPath, Error> {
+/// The repository-relative path an argument names (plan 7), resolved against `prefix`; empty for
+/// the repository root. Rejects paths outside the repo, with control characters, or under
+/// `.git/`/`.amaga/`.
+pub fn repo_relative(prefix: &str, arg: &str) -> Result<String, Error> {
     let normalized_arg = normalize_separators(arg);
     if is_absolute_like(&normalized_arg) {
         return Err(Error::PathOutsideRepo(arg.to_string()));
@@ -145,14 +145,20 @@ pub fn resolve_arg(prefix: &str, arg: &str) -> Result<SecretPath, Error> {
             other => components.push(other),
         }
     }
-    if components.is_empty() {
-        return Err(Error::PathOutsideRepo(arg.to_string()));
-    }
     if components.iter().any(|c| is_managed_name(c)) {
         return Err(Error::PathManaged(arg.to_string()));
     }
+    Ok(components.join("/"))
+}
 
-    let repo_relative = components.join("/");
+/// Maps a `<path>` argument (plaintext or `.amaga` form) to repository-relative paths (plan 7),
+/// like [`repo_relative`]; also rejects the root, and a plaintext name that ends in
+/// `.amaga`/`.amaga-tmp`.
+pub fn resolve_arg(prefix: &str, arg: &str) -> Result<SecretPath, Error> {
+    let repo_relative = repo_relative(prefix, arg)?;
+    if repo_relative.is_empty() {
+        return Err(Error::PathOutsideRepo(arg.to_string()));
+    }
     let plaintext = repo_relative
         .strip_suffix(".amaga")
         .map(str::to_string)

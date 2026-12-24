@@ -2402,3 +2402,37 @@ fn a_refused_secret_stops_open_seal_and_close_before_anything_is_written() {
     repo.run(&["seal"]).assert_failure();
     assert_eq!(std::fs::read(path("a.env.amaga")).unwrap(), before);
 }
+
+#[test]
+fn a_folder_argument_means_every_secret_in_it() {
+    let (repo, _identity) = repo_with_alice();
+    let path = |name: &str| repo.path().join(name);
+    std::fs::create_dir_all(path("prod/db")).unwrap();
+    std::fs::create_dir(path("prod-old")).unwrap();
+    let all = ["prod/a.env", "prod/db/b.env", "prod-old/c.env", "d.env"];
+    for name in all {
+        std::fs::write(path(name), name).unwrap();
+    }
+    let add: Vec<&str> = std::iter::once("add").chain(all).collect();
+    repo.run(&add).assert_success();
+    repo.run(&["close"]).assert_success();
+    let opened = || all.map(|name| path(name).exists());
+
+    // A secret named next to its folder is opened once.
+    let open = repo.run(&["open", "prod", "prod/a.env"]);
+    open.assert_success();
+    let stdout = String::from_utf8_lossy(&open.stdout).into_owned();
+    assert_eq!(stdout, "opened prod/a.env\nopened prod/db/b.env\n");
+    assert_eq!(opened(), [true, true, false, false]);
+
+    repo.run_in(&path("prod/db"), &["close", "."])
+        .assert_success();
+    assert_eq!(opened(), [true, false, false, false]);
+    repo.run(&["open", "."]).assert_success();
+    assert_eq!(opened(), [true; 4]);
+
+    std::fs::create_dir(path("empty")).unwrap();
+    let empty = repo.run(&["open", "empty"]);
+    empty.assert_failure();
+    assert!(String::from_utf8_lossy(&empty.stderr).contains("no managed secret in 'empty'"));
+}
