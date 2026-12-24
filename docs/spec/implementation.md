@@ -141,12 +141,12 @@ first, then its lines.
 | Command | stdout | stderr |
 |---------|--------|--------|
 | keygen | `{public}` | `to join a repository, send this to a member: git-amaga user add <name> {public}` |
-| init, user add | `{name}: GPG key {fpr} "{uid}"`, if the member has a GPG key (`user add` prints nothing else) | |
+| init, user add | `{name}: GPG key {fpr} "{uid}"`, if the member has a GPG key, then `initialized with member {name}` or `added {name} to {partitions}` | |
 | add / seal / remove | `added` / `sealed` / `removed {path}` per changed path | `warning: {w}` per warning |
 | open / close | `opened` / `closed {path}` | `warning: {w}` |
 | rotate, user remove, partition remove | `re-encrypted {path}`, or `re-encrypted {path} (NEEDS ROTATION: exposed to {a, b})` | `warning: {w}` (section 16) |
 | dismiss | `dismissed {path}` per changed `.amaga` path | |
-| partition create, partition add | nothing | |
+| partition create, partition add | `created partition {p}: {members}`, `added {members} to partition {p}` | |
 | partition move | `moved {path}` per changed `.amaga` path | |
 | import-git-crypt | `{name}: GPG key {fpr} "{uid}"` per new member, then `imported {path}` per `.amaga` | `warning: {w}`, the history warning last |
 | status | `members: {members}`, then `partition {p}: {names joined by ", "}` per partition, then `{ERROR\|WARN\|ok} {path}: {messages joined by "; "}`, with ` ({partition})` after the path outside `default` | `warning: {w}`; if n > 0, `error: status found problems with {n} secret(s)` and exit 1 |

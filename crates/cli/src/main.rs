@@ -32,7 +32,8 @@ fn run(dir: Option<PathBuf>, command: Command) -> Result<ExitCode, Error> {
             render::print_keygen(&public.to_string())?;
         }
         Command::Init { name, keys } => {
-            render::print_gpg_key(&name, git_amaga_core::cmd_init(dir, &name, &keys)?)?;
+            let gpg = git_amaga_core::cmd_init(dir, &name, &keys)?;
+            render::print_initialized(&name, gpg)?;
         }
         Command::Add {
             force,
@@ -63,17 +64,23 @@ fn run(dir: Option<PathBuf>, command: Command) -> Result<ExitCode, Error> {
                 },
         } => {
             let gpg = git_amaga_core::cmd_user_add(dir, &name, &keys, &partitions)?;
-            render::print_gpg_key(&name, gpg)?;
+            render::print_user_added(&name, &partitions, gpg)?;
         }
         Command::User {
             command: UserCommand::Remove { name },
         } => render::print_rotation(&git_amaga_core::cmd_user_remove(dir, &name)?)?,
         Command::Partition {
             command: PartitionCommand::Create { name, members },
-        } => git_amaga_core::cmd_partition_create(dir, &name, &members)?,
+        } => {
+            git_amaga_core::cmd_partition_create(dir, &name, &members)?;
+            render::print_partition_created(&name, &members)?;
+        }
         Command::Partition {
             command: PartitionCommand::Add { name, members },
-        } => git_amaga_core::cmd_partition_add(dir, &name, &members)?,
+        } => {
+            git_amaga_core::cmd_partition_add(dir, &name, &members)?;
+            render::print_partition_members_added(&name, &members)?;
+        }
         Command::Partition {
             command: PartitionCommand::Move { name, paths },
         } => render::print_outcome(

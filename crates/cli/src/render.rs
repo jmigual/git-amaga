@@ -4,6 +4,7 @@ use std::fmt::Arguments;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
+use git_amaga_core::partition::DEFAULT;
 use git_amaga_core::{Error, GpgKey, Imported, Level, Outcome, Rotation, StatusReport, Warning};
 
 // `println!` panics when the reader has gone away (`git amaga status | head`); the command has
@@ -52,7 +53,32 @@ pub(crate) fn print_imported(imported: Imported) -> Result<(), Error> {
     Ok(())
 }
 
-pub(crate) fn print_gpg_key(name: &str, key: Option<GpgKey>) -> Result<(), Error> {
+pub(crate) fn print_initialized(name: &str, gpg: Option<GpgKey>) -> Result<(), Error> {
+    print_gpg_key(name, gpg)?;
+    out!("initialized with member {name}")
+}
+
+pub(crate) fn print_user_added(
+    name: &str,
+    partitions: &[String],
+    gpg: Option<GpgKey>,
+) -> Result<(), Error> {
+    print_gpg_key(name, gpg)?;
+    match partitions {
+        [] => out!("added {name} to {DEFAULT}"),
+        partitions => out!("added {name} to {}", partitions.join(", ")),
+    }
+}
+
+pub(crate) fn print_partition_created(name: &str, members: &[String]) -> Result<(), Error> {
+    out!("created partition {name}: {}", members.join(", "))
+}
+
+pub(crate) fn print_partition_members_added(name: &str, members: &[String]) -> Result<(), Error> {
+    out!("added {} to partition {name}", members.join(", "))
+}
+
+fn print_gpg_key(name: &str, key: Option<GpgKey>) -> Result<(), Error> {
     if let Some(key) = key {
         out!("{name}: GPG key {} \"{}\"", key.fpr, key.uid)?;
     }
@@ -89,7 +115,7 @@ pub(crate) fn print_status(report: &StatusReport) -> Result<ExitCode, Error> {
             Level::Ok => "ok",
         };
         let partition = match secret.partition.as_str() {
-            "" | "default" => String::new(),
+            "" | DEFAULT => String::new(),
             p => format!(" ({p})"),
         };
         let path = &secret.path;
