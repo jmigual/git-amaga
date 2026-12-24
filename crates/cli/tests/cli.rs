@@ -2363,3 +2363,14 @@ fn version_flag_prints_the_package_version() {
     output.assert_success();
     assert!(String::from_utf8_lossy(&output.stdout).contains(env!("CARGO_PKG_VERSION")));
 }
+
+#[test]
+fn a_closed_stdout_is_not_a_crash() {
+    let (repo, _identity) = repo_with_alice();
+
+    let output = repo.run_with_closed_stdout(&["status"]);
+
+    output.assert_success();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.is_empty(), "{stderr}");
+}

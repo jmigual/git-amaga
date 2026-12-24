@@ -98,6 +98,17 @@ impl Repo {
         command.output().expect("spawn git-amaga")
     }
 
+    /// Like [`Repo::run`], but nobody reads stdout, as in `git-amaga status | true`.
+    pub fn run_with_closed_stdout(&self, args: &[&str]) -> Output {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_git-amaga"));
+        command.args(args);
+        self.isolate(&mut command, self.path());
+        let (reader, writer) = std::io::pipe().expect("pipe");
+        drop(reader);
+        command.stdout(writer);
+        command.output().expect("spawn git-amaga")
+    }
+
     /// Runs another tool (such as `git-crypt`) in the repository with the same isolation, and
     /// `extra_env` applied after it.
     pub fn run_tool(
