@@ -60,7 +60,7 @@ pub fn cmd_init(dir: &Path, name: &str, keys: &[String]) -> Result<Option<GpgKey
         path: users_dir.display().to_string(),
         source,
     })?;
-    users::write_member(&users_dir, name, &resolved)?;
+    users::write_keys(&users_dir, name, &resolved)?;
 
     let members = users::Members::from([(name.to_string(), users::member_from_keys(&resolved))]);
     let first_epoch = Epoch::generate(users::recipients(&members));

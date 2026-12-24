@@ -71,6 +71,12 @@ fn run(dir: Option<PathBuf>, command: Command) -> Result<ExitCode, Error> {
             render::print_user_added(&name, &partitions, gpg)?;
         }
         Command::User {
+            command: UserCommand::AddKey { name, keys },
+        } => {
+            let added = git_amaga_core::cmd_user_add_key(dir, &name, &keys)?;
+            render::print_key_added(&name, added)?;
+        }
+        Command::User {
             command: UserCommand::Remove { name },
         } => render::print_rotation(&git_amaga_core::cmd_user_remove(dir, &name)?)?,
         Command::Partition {

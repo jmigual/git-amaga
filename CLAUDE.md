@@ -15,7 +15,7 @@ plaintext. Members hold age keys or GPG keys (a custom `pgp` age stanza).
   `init`, `add`, `seal`, `open` and `close` · `status.rs` `status` · `dismiss.rs` `dismiss` ·
   `epoch.rs` epoch files,
   wrap/unwrap · `partition.rs` `.amaga/partitions/` (members, `current-epoch` pointers, the
-  `amaga-partition` attribute) · `membership.rs` `rotate`, `user add` and `user remove`, and the
+  `amaga-partition` attribute) · `membership.rs` `rotate`, `user add`, `user add-key` and `user remove`, and the
   shared re-encrypt · `list.rs`
   `user list`, `partition list` and `keys` · `partition_commands.rs` the `partition` commands · `import.rs`
   `import-git-crypt` (pure helpers in `gitcrypt.rs`) · `remove.rs` `remove` ·

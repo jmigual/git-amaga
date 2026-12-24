@@ -87,13 +87,13 @@ One JSON object per line, written by the tool and never parsed by it:
 
 - Events:
   - `init`
-  - `user.added` / `user.removed` (with `user`)
+  - `user.added` / `user.key_added` / `user.removed` (with `user`)
   - `rotated` (with `partition`), one per re-encrypted partition
   - `partition.created` (with `partition`); `partition.member_added` / `partition.member_removed` (with `partition` and `user`), one per member, also written by `partition create`, `user add` and `import-git-crypt`
   - `secret.moved` (with `path` and `partition`, the new one)
   - `secret.added` / `secret.updated` / `secret.removed` (with `path`)
   - `exposure.dismissed` (with `path` and `user`), one per secret and member (`dismiss`, ADR-0016)
-- `init` and `user.added` also carry `gpg_fpr` (primary fingerprint) and `gpg_uid` (first user ID) when the member has an `.asc`, read from the validated key whether it came from a file or from the keyring (7.4).
+- `init`, `user.added` and `user.key_added` also carry `gpg_fpr` (primary fingerprint) and `gpg_uid` (first user ID) when the member has an `.asc`, read from the validated key whether it came from a file or from the keyring (7.4).
 - `secret.updated` means the plaintext changed. It is never written for a re-encryption.
 - Time is UTC RFC 3339, from `SystemTime`, using a ~15-line days-to-civil conversion with a unit test. This avoids a dependency for one formatter.
 

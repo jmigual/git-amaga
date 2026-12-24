@@ -169,6 +169,9 @@ git pull && git amaga open          # bob: decrypts the secrets to local plainte
 epoch, back to the last `rotate` or `user remove`. To keep that history from a newcomer, run
 `git amaga rotate` and commit before `user add`.
 
+The same person on a second computer runs `git amaga keygen` there and has
+`git amaga user add-key <name> age1…` run from the first one.
+
 A member with a GPG key is added by key ID, fingerprint or email from your local keyring, or by
 an exported `.asc` file:
 
@@ -210,6 +213,7 @@ Use `git amaga <command>` or `git-amaga <command>`.
 | `status` | Members, partitions, per-secret state, problems and secrets that need rotation; exits 1 on errors |
 | `user list` | Every member with their keys and partitions, and which one is you; needs no key |
 | `user add [--partition <p>]… <name> <KEY>…` | Add a member to `default`, or to the given partitions: re-wrap their current epoch keys to them; no secret is rewritten |
+| `user add-key <name> <KEY>…` | Give a member another key, such as a second laptop's: re-wrap the current epoch keys of the partitions you share; no secret is rewritten |
 | `user remove <name>` | Remove a member from every partition, re-encrypt the partitions you are in, flag exposed secrets; other partitions are reported |
 | `rotate [--partition <p>]…` | Re-encrypt the named partitions (default: every partition you are in) under new epochs; also finishes an interrupted run |
 | `partition list` | Every partition with its members and secrets; needs no key |

@@ -19,7 +19,8 @@ devices per person and both age and GPG keys.
 - `.amaga/users/` holds keys. Access comes from the partition member lists,
   `.amaga/partitions/<p>/members` (ADR-0017). A listed name without a user file grants nothing;
   `status` warns about it.
-- Key changes for an existing member: edit or replace the file, then `rotate`
+- A further key for an existing member: `user add-key`, which appends it and re-wraps the current
+  epochs, like `user add`. Replacing or removing a key: edit the file, then `rotate`
   (plan.md §2 decision 5). If the old key is known to be safe, `dismiss --user <name>`
   clears the resulting flags (ADR-0016).
 
@@ -33,4 +34,4 @@ devices per person and both age and GPG keys.
 
 ## Alternatives considered
 - One members file with UUIDs: merge conflicts and opaque diffs.
-- A `user key add/remove` subcommand that skips exposure marking: replaced by `dismiss`.
+- A `user key remove` subcommand that skips exposure marking: replaced by `dismiss`.

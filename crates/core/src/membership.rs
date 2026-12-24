@@ -8,8 +8,8 @@ use crate::context::{Context, Decrypted};
 use crate::epoch::Epoch;
 use crate::files::{read_repo_file, write_repo_file};
 use crate::keyring::GpgKey;
-use crate::outcome::{Reencrypted, Rotation, Warning};
-use crate::partition_commands::grant;
+use crate::outcome::{KeyAdded, Reencrypted, Rotation, Warning};
+use crate::partition_commands::{grant, rewrap};
 use crate::{Error, git, keyring, partition, secret, users};
 
 /// Plan 7.1 for the partitions `selected`: decrypts every secret labelled with one of them first
@@ -184,7 +184,7 @@ pub fn cmd_user_add(
         .insert(name.to_string(), users::member_from_keys(&resolved));
     users::check(&ctx.members, None)?;
 
-    users::write_member(&users_dir, name, &resolved)?;
+    users::write_keys(&users_dir, name, &resolved)?;
     let gpg = resolved
         .gpg
         .as_ref()
@@ -194,6 +194,45 @@ pub fn cmd_user_add(
         grant(&mut ctx, p, &[name.to_string()])?;
     }
     Ok(resolved.gpg)
+}
+
+/// `git-amaga user add-key <name> <KEY>…` (plan 7): gives an existing member more keys and re-wraps
+/// the current epoch of each partition that lists them and the actor. No secret is rewritten.
+pub fn cmd_user_add_key(dir: &Path, name: &str, keys: &[String]) -> Result<KeyAdded, Error> {
+    let mut ctx = Context::load(dir)?;
+    let mut member =
+        (ctx.members.get(name).cloned()).ok_or_else(|| Error::UserNotFound(name.to_string()))?;
+    let (mine, others) = actor_partitions(&ctx, |p| p.members.contains(name));
+    for p in &mine {
+        ctx.require_up_to_date(p)?;
+    }
+    let resolved = keyring::resolve(dir, keys)?;
+    if member.asc.is_some() && resolved.gpg.is_some() {
+        return Err(Error::MultipleGpgKeys);
+    }
+    let added = users::member_from_keys(&resolved);
+    member.age_keys.extend(added.age_keys);
+    member.asc = member.asc.or(added.asc);
+    ctx.members.insert(name.to_string(), member);
+    users::check(&ctx.members, None)?;
+
+    users::write_keys(&ctx.root.join(".amaga/users"), name, &resolved)?;
+    let gpg = resolved
+        .gpg
+        .as_ref()
+        .map(|k| (k.fpr.as_str(), k.uid.as_str()));
+    ctx.audit_event("user.key_added", Some(name), gpg)?;
+    for p in &mine {
+        rewrap(&ctx, p)?;
+    }
+    Ok(KeyAdded {
+        gpg: resolved.gpg,
+        partitions: mine.into_iter().collect(),
+        warnings: others
+            .into_iter()
+            .map(Warning::PartitionNotRotated)
+            .collect(),
+    })
 }
 
 /// `git-amaga user remove <name>` (plan 7): the member's own files need not be valid.

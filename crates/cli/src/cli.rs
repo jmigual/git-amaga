@@ -131,6 +131,15 @@ pub(crate) enum UserCommand {
         #[arg(long = "partition", value_name = "NAME")]
         partitions: Vec<String>,
     },
+    /// Give a member another key, such as a second laptop's (no secret is rewritten).
+    AddKey {
+        /// The member.
+        name: String,
+        /// `age1…` recipients, an armored OpenPGP public key file (`.asc`), or a key in the local
+        /// gpg keyring (key ID, fingerprint, email or user ID).
+        #[arg(required = true)]
+        keys: Vec<String>,
+    },
     /// Remove a member, re-encrypt the secrets of your partitions and flag the ones they could read.
     Remove {
         /// The member to remove.

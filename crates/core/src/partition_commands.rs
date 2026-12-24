@@ -73,6 +73,11 @@ pub(crate) fn grant(ctx: &mut Context, p: &str, names: &[String]) -> Result<(), 
     for name in names {
         ctx.audit_partition("partition.member_added", p, Some(name))?;
     }
+    rewrap(ctx, p)
+}
+
+// Re-wraps `p`'s current epoch (same key) to the current keys of its members.
+pub(crate) fn rewrap(ctx: &Context, p: &str) -> Result<(), Error> {
     let members = users::recipients(&ctx.partition_members(p)?);
     let epoch = ctx.current_epoch(p)?.with_members(members);
     ctx.write_epoch(p, &epoch)

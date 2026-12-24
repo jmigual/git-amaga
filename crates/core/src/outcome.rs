@@ -102,6 +102,17 @@ pub struct Rotation {
     pub warnings: Vec<Warning>,
 }
 
+/// The result of `user add-key`.
+#[derive(Debug)]
+pub struct KeyAdded {
+    /// The GPG key that was added, if any.
+    pub gpg: Option<GpgKey>,
+    /// The partitions the new keys can read now.
+    pub partitions: Vec<String>,
+    /// Problems that did not stop the command.
+    pub warnings: Vec<Warning>,
+}
+
 /// The result of `import-git-crypt`.
 #[derive(Debug)]
 pub struct Imported {

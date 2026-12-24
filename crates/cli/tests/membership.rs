@@ -1103,3 +1103,96 @@ fn user_add_refuses_while_a_member_was_removed_by_hand() {
     assert_eq!(user_files(&repo), ["alice.txt"]);
     assert_eq!(audit_events(&repo), audit_before);
 }
+
+/// `user add-key` re-wraps the epoch to the new key, keeps the member's file and flags nobody.
+#[test]
+fn user_add_key_gives_a_second_device_access_without_rewriting_secrets() {
+    let (repo, _identity_path) = repo_with_alice();
+    add_secret(&repo, "secret.env", b"v1");
+    let users_file = repo.path().join(".amaga/users/alice.txt");
+    let old_file = format!(
+        "# laptop\n{}",
+        std::fs::read_to_string(&users_file).unwrap()
+    );
+    std::fs::write(&users_file, old_file.trim_end()).unwrap();
+    let before = std::fs::read(repo.path().join("secret.env.amaga")).unwrap();
+    let epoch = common::current_epoch_id(&repo, "default");
+    let (key, config) = common::second_identity(&repo, "desktop");
+
+    let added = repo.run(&["user", "add-key", "alice", &key]);
+
+    added.assert_success();
+    assert_eq!(
+        String::from_utf8_lossy(&added.stdout),
+        "added a key for alice to default\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&users_file).unwrap(),
+        format!("{old_file}{key}\n")
+    );
+    assert_eq!(
+        std::fs::read(repo.path().join("secret.env.amaga")).unwrap(),
+        before
+    );
+    assert_eq!(common::current_epoch_id(&repo, "default"), epoch);
+    assert!(
+        audit_events(&repo)
+            .last()
+            .unwrap()
+            .contains("user.key_added")
+    );
+    std::fs::remove_file(repo.path().join("secret.env")).unwrap();
+    common::run_as(&repo, &config, &["open"]).assert_success();
+    assert_eq!(
+        std::fs::read(repo.path().join("secret.env")).unwrap(),
+        b"v1"
+    );
+    let status = repo.run(&["status"]);
+    status.assert_success();
+    assert!(!String::from_utf8_lossy(&status.stdout).contains("NEEDS ROTATION"));
+}
+
+#[test]
+fn user_add_key_refuses_unknown_members_and_known_keys() {
+    let (repo, _identity_path) = repo_with_alice();
+    let alice_key = std::fs::read_to_string(repo.path().join(".amaga/users/alice.txt")).unwrap();
+    let new_key = x25519::Identity::generate().to_public().to_string();
+    let before = epoch_state(&repo);
+    let audit = audit_events(&repo);
+
+    repo.run(&["user", "add-key", "nobody", &new_key])
+        .assert_failure();
+    repo.run(&["user", "add-key", "alice", alice_key.trim()])
+        .assert_failure();
+
+    assert_eq!(epoch_state(&repo), before);
+    assert_eq!(audit_events(&repo), audit);
+    assert_eq!(
+        std::fs::read_to_string(repo.path().join(".amaga/users/alice.txt")).unwrap(),
+        alice_key
+    );
+}
+
+/// The actor cannot re-wrap a partition they are not in, so its members must rotate.
+#[test]
+fn user_add_key_warns_about_partitions_the_actor_is_not_in() {
+    let (repo, _identity_path) = repo_with_alice();
+    let (bob_key, _) = common::second_identity(&repo, "bob");
+    let (bob_key2, bob_config2) = common::second_identity(&repo, "bob2");
+    user_add(&repo, "bob", &bob_key).assert_success();
+    repo.run(&["partition", "create", "prod", "bob"])
+        .assert_success();
+
+    let added = repo.run(&["user", "add-key", "bob", &bob_key2]);
+
+    added.assert_success();
+    assert!(stderr(&added).contains("rotate --partition prod"));
+    assert_eq!(
+        String::from_utf8_lossy(&added.stdout),
+        "added a key for bob to default\n"
+    );
+    add_secret(&repo, "secret.env", b"v1");
+    std::fs::remove_file(repo.path().join("secret.env")).unwrap();
+    common::run_as(&repo, &bob_config2, &["open"]).assert_success();
+    assert!(repo.path().join("secret.env").exists());
+}

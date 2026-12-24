@@ -105,8 +105,8 @@ pub enum Error {
     #[error("member '{0}' has no usable keys")]
     UsersEmptyMember(String),
 
-    /// Same key string or OpenPGP primary fingerprint across members.
-    #[error("key '{0}' is used by more than one member")]
+    /// Same key string or OpenPGP primary fingerprint twice, in one member or across members.
+    #[error("key '{0}' is in .amaga/users more than once")]
     UsersDuplicateKey(String),
 
     #[error("{file}: {source}")]
@@ -207,9 +207,7 @@ pub enum Error {
     )]
     CloseRefused(String, PlaintextState),
 
-    #[error(
-        "member '{0}' already exists (to change its keys, edit its file in .amaga/users, then run `rotate`)"
-    )]
+    #[error("member '{0}' already exists (to give them another key, run `user add-key`)")]
     UserExists(String),
 
     #[error("no member named '{0}' in .amaga/users")]

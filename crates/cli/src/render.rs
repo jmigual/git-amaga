@@ -6,8 +6,8 @@ use std::process::ExitCode;
 
 use git_amaga_core::partition::DEFAULT;
 use git_amaga_core::{
-    Error, GpgKey, Imported, KeyReport, Level, Outcome, PartitionList, PublicKey, Rotation,
-    StatusReport, UserList, Warning,
+    Error, GpgKey, Imported, KeyAdded, KeyReport, Level, Outcome, PartitionList, PublicKey,
+    Rotation, StatusReport, UserList, Warning,
 };
 
 // `println!` panics when the reader has gone away (`git amaga status | head`); the command has
@@ -70,6 +70,15 @@ pub(crate) fn print_user_added(
     match partitions {
         [] => out!("added {name} to {DEFAULT}"),
         partitions => out!("added {name} to {}", partitions.join(", ")),
+    }
+}
+
+pub(crate) fn print_key_added(name: &str, added: KeyAdded) -> Result<(), Error> {
+    print_warnings(&added.warnings);
+    print_gpg_key(name, added.gpg)?;
+    match added.partitions.as_slice() {
+        [] => out!("added a key for {name}"),
+        partitions => out!("added a key for {name} to {}", partitions.join(", ")),
     }
 }
 
@@ -163,6 +172,7 @@ fn print_join_hint(report: &KeyReport) {
 
 fn print_join_line(key: &str) {
     eprintln!("to join a repository, send this to a member: git-amaga user add <name> {key}");
+    eprintln!("if you are already a member: git-amaga user add-key <name> {key}");
 }
 
 pub(crate) fn print_partitions(list: &PartitionList) -> Result<(), Error> {

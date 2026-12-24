@@ -79,6 +79,7 @@ cmd_close(dir, paths: &[String])               -> Result<Outcome, Error>   chang
 cmd_remove(dir, paths: &[String])              -> Result<Outcome, Error>   changed: `.amaga` paths
 cmd_rotate(dir, partitions: &[String])         -> Result<Rotation, Error>   (section 16)
 cmd_user_add(dir, name: &str, keys: &[String], partitions: &[String]) -> Result<Option<GpgKey>, Error>   no secret is rewritten (sections 15, 16)
+cmd_user_add_key(dir, name: &str, keys: &[String]) -> Result<KeyAdded, Error>   no secret is rewritten
 cmd_user_list(dir)                             -> Result<UserList, Error>      no identity needed (ADR-0020)
 cmd_partition_list(dir)                        -> Result<PartitionList, Error> no identity needed (ADR-0020)
 cmd_user_remove(dir, name: &str)               -> Result<Rotation, Error>   (section 16)
@@ -143,7 +144,7 @@ first, then its lines.
 
 | Command | stdout | stderr |
 |---------|--------|--------|
-| keygen | `{public}` | `to join a repository, send this to a member: git-amaga user add <name> {public}` |
+| keygen | `{public}` | `to join a repository, send this to a member: git-amaga user add <name> {public}`, then `if you are already a member: git-amaga user add-key <name> {public}` |
 | keys | `on this computer:`, then per key `  {key} ({identity path}): {member} (you)` or `…: not in this repository`; `in this repository:`, then `  {member} {key}` with `: on this computer` on a match; or `no git-amaga repository here` | `warning: {w}`; what to send to a member, if no key matches |
 | init, user add | `{name}: GPG key {fpr} "{uid}"`, if the member has a GPG key, then `initialized with member {name}` or `added {name} to {partitions}` | |
 | add / seal / remove | `added` / `sealed` / `removed {path}` per changed path | `warning: {w}` per warning |
@@ -151,6 +152,7 @@ first, then its lines.
 | rotate, user remove, partition remove | `re-encrypted {path}`, or `re-encrypted {path} (NEEDS ROTATION: exposed to {a, b})` | `warning: {w}` (section 16) |
 | dismiss | `dismissed {path}` per changed `.amaga` path | |
 | partition create, partition add | `created partition {p}: {members}`, `added {members} to partition {p}` | |
+| user add-key | the `GPG key` line of `user add`, then `added a key for {name} to {partitions}` | `warning: {w}` |
 | user list | per member `{name}: {partitions}`, or `{name} (you): …`, then `  age {key}` or `  gpg {fpr} "{uid}"` per key | `warning: {w}` |
 | partition list | per partition `{p}: {members}`, then `  {path}` per secret | `warning: {w}` |
 | partition move | `moved {path}` per changed `.amaga` path | |
