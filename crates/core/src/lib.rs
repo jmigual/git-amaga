@@ -17,6 +17,7 @@ pub mod gpg;
 pub mod identity;
 mod import;
 mod keyring;
+mod list;
 mod membership;
 mod mode;
 mod outcome;
@@ -34,9 +35,11 @@ pub use dismiss::cmd_dismiss;
 pub use error::Error;
 pub use import::cmd_import_git_crypt;
 pub use keyring::GpgKey;
+pub use list::{cmd_partition_list, cmd_user_list};
 pub use membership::{cmd_rotate, cmd_user_add, cmd_user_remove};
 pub use outcome::{
-    Imported, Level, Outcome, Reencrypted, Rotation, SecretStatus, StatusReport, Warning,
+    Imported, Level, Outcome, PartitionInfo, PartitionList, PublicKey, Reencrypted, Rotation,
+    SecretStatus, StatusReport, User, UserList, Warning,
 };
 pub use partition_commands::{
     cmd_partition_add, cmd_partition_create, cmd_partition_move, cmd_partition_remove,

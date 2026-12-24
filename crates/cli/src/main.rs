@@ -56,6 +56,9 @@ fn run(dir: Option<PathBuf>, command: Command) -> Result<ExitCode, Error> {
             render::print_outcome("removed", git_amaga_core::cmd_remove(dir, &paths)?)?
         }
         Command::User {
+            command: UserCommand::List,
+        } => render::print_users(&git_amaga_core::cmd_user_list(dir)?)?,
+        Command::User {
             command:
                 UserCommand::Add {
                     name,
@@ -69,6 +72,9 @@ fn run(dir: Option<PathBuf>, command: Command) -> Result<ExitCode, Error> {
         Command::User {
             command: UserCommand::Remove { name },
         } => render::print_rotation(&git_amaga_core::cmd_user_remove(dir, &name)?)?,
+        Command::Partition {
+            command: PartitionCommand::List,
+        } => render::print_partitions(&git_amaga_core::cmd_partition_list(dir)?)?,
         Command::Partition {
             command: PartitionCommand::Create { name, members },
         } => {

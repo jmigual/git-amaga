@@ -5,10 +5,10 @@ use std::path::Path;
 
 use crate::context::{Context, Decrypted};
 use crate::files::{read_plaintext, read_repo_file};
-use crate::outcome::{Level, SecretStatus, StatusReport, Warning};
+use crate::outcome::{Level, SecretStatus, StatusReport};
 use crate::partition::{self, DEFAULT};
 use crate::selection::all_secret_paths;
-use crate::{Error, git, identity, paths, secret, users};
+use crate::{Error, git, identity, paths, secret};
 
 const UNMERGED: &str = "unmerged; resolve the conflict and `git add` the file";
 
@@ -21,15 +21,10 @@ pub fn cmd_status(dir: &Path) -> Result<StatusReport, Error> {
     let mut partitions = Vec::new();
     for (p, partition) in &ctx.partitions {
         partitions.push((p.clone(), partition.members.iter().cloned().collect()));
-        for name in users::select(&ctx.members, &partition.members).1 {
-            warnings.push(Warning::UnknownMember {
-                partition: p.clone(),
-                name,
-            });
-        }
     }
+    warnings.extend(partition::unknown_members(&ctx.partitions, &ctx.members));
     let mut statuses = Vec::new();
-    let secrets = all_secret_paths(&ctx, "", false, &mut warnings)?;
+    let secrets = all_secret_paths(&ctx.root, "", false, &mut warnings)?;
     let checks = GitChecks::load(&ctx.root, &secrets)?;
     for sp in &secrets {
         statuses.push(secret_status(&ctx, sp, &unmerged, &checks));

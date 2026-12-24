@@ -78,6 +78,8 @@ cmd_close(dir, paths: &[String])               -> Result<Outcome, Error>   chang
 cmd_remove(dir, paths: &[String])              -> Result<Outcome, Error>   changed: `.amaga` paths
 cmd_rotate(dir, partitions: &[String])         -> Result<Rotation, Error>   (section 16)
 cmd_user_add(dir, name: &str, keys: &[String], partitions: &[String]) -> Result<Option<GpgKey>, Error>   no secret is rewritten (sections 15, 16)
+cmd_user_list(dir)                             -> Result<UserList, Error>      no identity needed (ADR-0020)
+cmd_partition_list(dir)                        -> Result<PartitionList, Error> no identity needed (ADR-0020)
 cmd_user_remove(dir, name: &str)               -> Result<Rotation, Error>   (section 16)
 cmd_partition_create(dir, name: &str, members: &[String]) -> Result<(), Error>        (section 16)
 cmd_partition_add(dir, name: &str, members: &[String])    -> Result<(), Error>        (section 16)
@@ -147,6 +149,8 @@ first, then its lines.
 | rotate, user remove, partition remove | `re-encrypted {path}`, or `re-encrypted {path} (NEEDS ROTATION: exposed to {a, b})` | `warning: {w}` (section 16) |
 | dismiss | `dismissed {path}` per changed `.amaga` path | |
 | partition create, partition add | `created partition {p}: {members}`, `added {members} to partition {p}` | |
+| user list | per member `{name}: {partitions}`, or `{name} (you): …`, then `  age {key}` or `  gpg {fpr} "{uid}"` per key | `warning: {w}` |
+| partition list | per partition `{p}: {members}`, then `  {path}` per secret | `warning: {w}` |
 | partition move | `moved {path}` per changed `.amaga` path | |
 | import-git-crypt | `{name}: GPG key {fpr} "{uid}"` per new member, then `imported {path}` per `.amaga` | `warning: {w}`, the history warning last |
 | status | `members: {members}`, then `partition {p}: {names joined by ", "}` per partition, then `{ERROR\|WARN\|ok} {path}: {messages joined by "; "}`, with ` ({partition})` after the path outside `default` | `warning: {w}`; if n > 0, `error: status found problems with {n} secret(s)` and exit 1 |

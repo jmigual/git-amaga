@@ -207,9 +207,11 @@ Use `git amaga <command>` or `git-amaga <command>`.
 | `open [--force] [<path>…]` | Decrypt secrets to local plaintext (alias `unlock`); the mode is the `amaga-mode` attribute, else the replaced file's, else 0600 |
 | `close [<path>…]` | Delete local plaintext that is already sealed (alias `shred`; deletes, does not overwrite) |
 | `status` | Members, partitions, per-secret state, problems and secrets that need rotation; exits 1 on errors |
+| `user list` | Every member with their keys and partitions, and which one is you; needs no key |
 | `user add [--partition <p>]… <name> <KEY>…` | Add a member to `default`, or to the given partitions: re-wrap their current epoch keys to them; no secret is rewritten |
 | `user remove <name>` | Remove a member from every partition, re-encrypt the partitions you are in, flag exposed secrets; other partitions are reported |
 | `rotate [--partition <p>]…` | Re-encrypt the named partitions (default: every partition you are in) under new epochs; also finishes an interrupted run |
+| `partition list` | Every partition with its members and secrets; needs no key |
 | `partition create <p> <member>…` | Create a partition with a new key, wrapped to those members (you need not be one) |
 | `partition add <p> <member>…` | Add members to a partition: re-wrap its current epoch key; no secret is rewritten |
 | `partition remove <p> <member>…` | Remove members from a partition, re-encrypt its secrets, flag exposed ones; the last member cannot be removed |

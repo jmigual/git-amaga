@@ -5,7 +5,10 @@ use std::io::{self, Write};
 use std::process::ExitCode;
 
 use git_amaga_core::partition::DEFAULT;
-use git_amaga_core::{Error, GpgKey, Imported, Level, Outcome, Rotation, StatusReport, Warning};
+use git_amaga_core::{
+    Error, GpgKey, Imported, Level, Outcome, PartitionList, PublicKey, Rotation, StatusReport,
+    UserList, Warning,
+};
 
 // `println!` panics when the reader has gone away (`git amaga status | head`); the command has
 // already done its work, so its exit code must not change.
@@ -81,6 +84,40 @@ pub(crate) fn print_partition_members_added(name: &str, members: &[String]) -> R
 fn print_gpg_key(name: &str, key: Option<GpgKey>) -> Result<(), Error> {
     if let Some(key) = key {
         out!("{name}: GPG key {} \"{}\"", key.fpr, key.uid)?;
+    }
+    Ok(())
+}
+
+fn describe_key(key: &PublicKey) -> String {
+    match key {
+        PublicKey::Age(key) => format!("age {key}"),
+        PublicKey::Gpg { fpr, uid } => format!("gpg {fpr} \"{uid}\""),
+    }
+}
+
+pub(crate) fn print_users(list: &UserList) -> Result<(), Error> {
+    print_warnings(&list.warnings);
+    for user in &list.users {
+        let you = if user.you { " (you)" } else { "" };
+        let partitions = match user.partitions.as_slice() {
+            [] => "no partition".to_string(),
+            partitions => partitions.join(", "),
+        };
+        out!("{}{you}: {partitions}", user.name)?;
+        for key in &user.keys {
+            out!("  {}", describe_key(key))?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn print_partitions(list: &PartitionList) -> Result<(), Error> {
+    print_warnings(&list.warnings);
+    for partition in &list.partitions {
+        out!("{}: {}", partition.name, partition.members.join(", "))?;
+        for path in &partition.secrets {
+            out!("  {path}")?;
+        }
     }
     Ok(())
 }

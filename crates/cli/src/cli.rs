@@ -78,7 +78,7 @@ pub(crate) enum Command {
         #[arg(required = true)]
         paths: Vec<String>,
     },
-    /// Add a member to partitions, or remove one and re-encrypt the partitions you are in.
+    /// List, add or remove members.
     User {
         #[command(subcommand)]
         command: UserCommand,
@@ -115,6 +115,8 @@ pub(crate) enum Command {
 
 #[derive(Subcommand)]
 pub(crate) enum UserCommand {
+    /// List the members with their keys and partitions (needs no key).
+    List,
     /// Add a member: re-wrap the current epoch key to them (no secret is rewritten).
     Add {
         /// The new member's name.
@@ -136,6 +138,8 @@ pub(crate) enum UserCommand {
 
 #[derive(Subcommand)]
 pub(crate) enum PartitionCommand {
+    /// List the partitions with their members and secrets (needs no key).
+    List,
     /// Create a partition with a new key, wrapped to the listed members.
     Create {
         /// The new partition's name.

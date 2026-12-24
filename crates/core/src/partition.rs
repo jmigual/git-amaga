@@ -8,6 +8,7 @@ use std::str::FromStr;
 use age::x25519;
 
 use crate::error::Error;
+use crate::outcome::Warning;
 use crate::users::{self, Members};
 use crate::{epoch, paths};
 
@@ -89,6 +90,20 @@ pub fn load(root: &Path, users: &Members) -> Result<Partitions, Error> {
         return Err(Error::NoEpoch);
     }
     Ok(partitions)
+}
+
+/// A warning for every listed name that is not a user.
+pub(crate) fn unknown_members(partitions: &Partitions, users: &Members) -> Vec<Warning> {
+    let mut warnings = Vec::new();
+    for (p, partition) in partitions {
+        for name in users::select(users, &partition.members).1 {
+            warnings.push(Warning::UnknownMember {
+                partition: p.clone(),
+                name,
+            });
+        }
+    }
+    warnings
 }
 
 fn load_one(root: &Path, p: &str, users: &Members) -> Result<Partition, Error> {
