@@ -18,6 +18,9 @@ const GITATTRIBUTES_LINES: [&str; 4] = [
     ".gitignore merge=union",
 ];
 
+// Tells someone who finds `.amaga/` what it is and how to join.
+const README: &str = include_str!("amaga_readme.md");
+
 /// `git-amaga keygen [PATH]` (plan 7).
 pub fn cmd_keygen(dir: &Path, path: Option<&Path>) -> Result<age::x25519::Recipient, Error> {
     let (_path, public) = identity::keygen(dir, path)?;
@@ -61,6 +64,7 @@ pub fn cmd_init(dir: &Path, name: &str, keys: &[String]) -> Result<Option<GpgKey
         source,
     })?;
     users::write_keys(&users_dir, name, &resolved)?;
+    write_repo_file(&root, ".amaga/README.md", README.as_bytes(), None)?;
 
     let members = users::Members::from([(name.to_string(), users::member_from_keys(&resolved))]);
     let first_epoch = Epoch::generate(users::recipients(&members));

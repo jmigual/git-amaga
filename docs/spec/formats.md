@@ -13,6 +13,7 @@ repo/
 │   ├── partitions/default/current-epoch  # one line: the partition's current epoch public key
 │   ├── partitions/production/…  # the same two files for every other partition
 │   ├── epochs/age1….age         # one per epoch: its secret key, age-encrypted to its partition's members (5.6); never deleted
+│   ├── README.md                # written by init: what this folder is and how to join; nothing reads it
 │   └── audit.jsonl              # append-only, merge=union
 ├── .gitattributes               # "*.amaga binary", ".amaga/audit.jsonl merge=union", ".gitignore merge=union", ".amaga/epochs/* binary"
 ├── .gitignore                   # managed block, see 5.4

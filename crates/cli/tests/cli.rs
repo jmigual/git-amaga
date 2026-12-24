@@ -109,6 +109,9 @@ fn keygen_then_init_creates_state() {
         public_key
     );
 
+    let readme = std::fs::read_to_string(repo.path().join(".amaga/README.md")).unwrap();
+    assert!(readme.contains("git amaga keygen"));
+
     let gitattributes = std::fs::read_to_string(repo.path().join(".gitattributes")).unwrap();
     assert!(gitattributes.contains("*.amaga binary"));
     assert!(gitattributes.contains(".amaga/audit.jsonl merge=union"));
