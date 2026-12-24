@@ -9,31 +9,50 @@ plaintext. Members hold age keys or GPG keys (a custom `pgp` age stanza).
 - `docs/adrs/README.md`: decision index. Read it first; open only the relevant ADRs.
 - Workspace (ADR-0014): `crates/core` is package `git-amaga-core` (the library) and `crates/cli`
   is package `git-amaga` (the binary). The core never prints; the CLI owns output and exit codes.
-- CLI: `crates/cli/src/cli.rs` clap definitions (also the source of the man pages,
-  `crates/cli/examples/man.rs`) · `crates/cli/src/main.rs` dispatch and rendering of the core's results.
-- Core, under `crates/core/src/`: `lib.rs` module list and re-exports · `commands.rs` `keygen`,
-  `init`, `add`, `seal`, `open` and `close` · `status.rs` `status` · `diff.rs` `diff` · `dismiss.rs` `dismiss` ·
-  `epoch.rs` epoch files,
-  wrap/unwrap · `partition.rs` `.amaga/partitions/` (members, `current-epoch` pointers, the
-  `amaga-partition` attribute) · `membership.rs` `rotate`, `user add`, `user add-key` and `user remove`, and the
-  shared re-encrypt · `list.rs`
-  `user list`, `partition list` and `keys` · `partition_commands.rs` the `partition` commands · `import.rs`
-  `import-git-crypt` (pure helpers in `gitcrypt.rs`) · `remove.rs` `remove` ·
-  `selection.rs` which secrets a command acts on · `files.rs` repo file helpers ·
-  `outcome.rs` the result types (`Outcome`, `Warning`, `StatusReport`, …) · `context.rs`
-  per-command `Context` (partitions, epochs, decrypt) · `mode.rs` the `amaga-mode` attribute and
-  plaintext mode · `secret.rs` header, partition label, age encrypt/decrypt, `next_header`,
-  `plaintext_state`, base file · `gpg.rs` `.asc` validation,
-  `pgp` stanza, gpg subprocess · `users.rs` `.amaga/users/` loading · `keyring.rs` `KEY`
-  resolution and gpg keyring lookup · `identity.rs` keygen,
-  identity, actor · `paths.rs` path mapping, `.gitignore` block, atomic write · `git.rs` git
-  subprocess helpers · `audit.rs` JSONL events · `error.rs` the `Error` enum · `failure.rs`
-  cached epoch-unwrap failures.
 - Tests: unit tests beside the code; integration tests in `crates/cli/tests/cli.rs` and
-  `crates/cli/tests/membership.rs`, `crates/cli/tests/partitions.rs`,
+  `crates/cli/tests/membership.rs`, `crates/cli/tests/partitions.rs`, `crates/cli/tests/list.rs`,
   `crates/cli/tests/import_git_crypt.rs` and `crates/cli/tests/repo_dir.rs` (`-C`; helpers in
   `crates/cli/tests/common/`); `crates/core/tests/directory.rs` (the `dir` parameter); key
   fixtures in `crates/core/tests/fixtures/`.
+
+## Files
+Paths are under `crates/cli/src/` for the CLI and `crates/core/src/` for the core.
+
+| File | What it holds |
+|------|---------------|
+| CLI `cli.rs` | clap definitions, completion scripts; source of the man pages (`crates/cli/examples/man.rs`) |
+| CLI `main.rs` | dispatch |
+| CLI `render.rs` | every line of output |
+| `lib.rs` | module list and re-exports |
+| `commands.rs` | `keygen`, `init`, `add`, `seal`, `open`, `close` |
+| `status.rs`, `diff.rs`, `dismiss.rs`, `remove.rs` | the command of that name |
+| `list.rs` | `user list`, `partition list`, `keys` |
+| `membership.rs` | `rotate`, `user add`, `user add-key`, `user remove`, the shared re-encrypt |
+| `partition_commands.rs` | the other `partition` commands |
+| `import.rs`, `gitcrypt.rs` | `import-git-crypt`, and its pure helpers |
+| `context.rs` | per-command `Context`: members, partitions, epochs, decrypt |
+| `selection.rs` | which secrets a command acts on (paths, folders, none) |
+| `outcome.rs` | the result types: `Outcome`, `Warning`, `StatusReport`, … |
+| `error.rs`, `failure.rs` | the `Error` enum; cached epoch-unwrap failures |
+| `epoch.rs` | epoch files, wrap/unwrap |
+| `partition.rs` | `.amaga/partitions/`, the `amaga-partition` attribute |
+| `users.rs` | `.amaga/users/` |
+| `secret.rs` | header, partition label, age encrypt/decrypt, `next_header`, `plaintext_state`, base file |
+| `mode.rs` | the `amaga-mode` attribute, plaintext mode |
+| `identity.rs` | keygen, identity file, who the actor is |
+| `keyring.rs`, `gpg.rs` | `KEY` resolution, gpg keyring; `.asc` validation, `pgp` stanza, gpg subprocess |
+| `paths.rs`, `files.rs` | path mapping, `.gitignore` block, atomic write; repo file helpers |
+| `git.rs`, `audit.rs` | git subprocess helpers; JSONL events |
+
+## Adding or changing a command
+Touch each of these, in this order:
+1. `crates/core/src/`: the `cmd_*` function, its result type in `outcome.rs`, the re-export in `lib.rs`.
+2. `crates/cli/src/`: `cli.rs` (the help text), `main.rs` (dispatch), `render.rs` (output).
+3. An integration test in `crates/cli/tests/`.
+4. `docs/spec/commands.md` (section 7) and `docs/spec/implementation.md` (14.2 API, 14.3 output);
+   `docs/spec/formats.md` for a new audit event or file.
+5. The command table in `README.md`.
+6. An ADR and its row in `docs/adrs/README.md`, if it settles a design question.
 
 ## Build and test (all must pass before each commit)
 `cargo fmt --check` · `cargo clippy --workspace --all-targets -- -D warnings` ·

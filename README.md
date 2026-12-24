@@ -375,7 +375,7 @@ to run in, returns typed results and never prints. It is published on
 [crates.io](https://crates.io/crates/git-amaga-core):
 
 ```toml
-git-amaga-core = "0.2"
+git-amaga-core = "0.4"
 ```
 
 ```rust
