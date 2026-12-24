@@ -1,11 +1,13 @@
 //! Which managed secrets a command acts on (plan 7).
 
+use std::collections::BTreeSet;
+
 use crate::context::Context;
 use crate::files::read_repo_file;
 use crate::outcome::Warning;
 use crate::{Error, git, paths, secret};
 
-// Explicit args must have a `.amaga`. No args: every existing managed secret in a partition that
+// Explicit args must have a `.amaga`; a repeated one counts once. No args: every existing managed secret in a partition that
 // lists the actor, skipping invalid listed paths with a `Skipped` warning.
 pub(crate) fn secret_paths_for(
     ctx: &Context,
@@ -14,16 +16,18 @@ pub(crate) fn secret_paths_for(
     warnings: &mut Vec<Warning>,
 ) -> Result<Vec<paths::SecretPath>, Error> {
     if !args.is_empty() {
-        return args
-            .iter()
-            .map(|a| {
-                let sp = paths::resolve_arg(&ctx.prefix, a)?;
-                if !ctx.root.join(&sp.ciphertext).exists() {
-                    return Err(Error::NotManagedSecret(sp.plaintext));
-                }
-                Ok(sp)
-            })
-            .collect();
+        let mut seen = BTreeSet::new();
+        let mut found = Vec::new();
+        for arg in args {
+            let sp = paths::resolve_arg(&ctx.prefix, arg)?;
+            if !ctx.root.join(&sp.ciphertext).exists() {
+                return Err(Error::NotManagedSecret(sp.plaintext));
+            }
+            if seen.insert(sp.ciphertext.clone()) {
+                found.push(sp);
+            }
+        }
+        return Ok(found);
     }
     let mut found = all_secret_paths(ctx, existing_plaintext_only, warnings)?;
     found.retain(|sp| !in_other_partition(ctx, sp));

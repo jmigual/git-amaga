@@ -2374,3 +2374,31 @@ fn a_closed_stdout_is_not_a_crash() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.is_empty(), "{stderr}");
 }
+
+#[test]
+fn a_refused_secret_stops_open_seal_and_close_before_anything_is_written() {
+    let (repo, _identity) = repo_with_alice();
+    let path = |name: &str| repo.path().join(name);
+    std::fs::write(path("a.env"), b"a1").unwrap();
+    std::fs::write(path("b.env"), b"b1").unwrap();
+    repo.run(&["add", "a.env", "b.env"]).assert_success();
+
+    std::fs::write(path("b.env"), b"b2").unwrap();
+    repo.run(&["close"]).assert_failure();
+    assert!(path("a.env").is_file());
+
+    std::fs::remove_file(path("a.env")).unwrap();
+    repo.run(&["open"]).assert_failure();
+    assert!(!path("a.env").exists());
+
+    // a.env is edited; b.env is edited on both sides.
+    std::fs::write(path("b.env"), b"b1").unwrap();
+    repo.run(&["open"]).assert_success();
+    let theirs = rotate_ciphertext(&repo, b"b3");
+    std::fs::write(path("b.env.amaga"), theirs).unwrap();
+    std::fs::write(path("b.env"), b"b2").unwrap();
+    std::fs::write(path("a.env"), b"a2").unwrap();
+    let before = std::fs::read(path("a.env.amaga")).unwrap();
+    repo.run(&["seal"]).assert_failure();
+    assert_eq!(std::fs::read(path("a.env.amaga")).unwrap(), before);
+}

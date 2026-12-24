@@ -157,9 +157,7 @@ pub fn cmd_partition_move(dir: &Path, name: &str, args: &[String]) -> Result<Out
     ctx.require_up_to_date(name)?;
     let mut outcome = Outcome::default();
 
-    let mut seen = BTreeSet::new();
-    let mut targets = secret_paths_for(&ctx, args, false, &mut outcome.warnings)?;
-    targets.retain(|sp| seen.insert(sp.ciphertext.clone()));
+    let targets = secret_paths_for(&ctx, args, false, &mut outcome.warnings)?;
     let mut moving = Vec::new();
     for sp in targets {
         let ciphertext = read_repo_file(&ctx.root, &sp.ciphertext)?;
