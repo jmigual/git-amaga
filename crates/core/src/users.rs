@@ -130,12 +130,22 @@ fn io_path(path: &Path, source: std::io::Error) -> Error {
     }
 }
 
-/// Writes `<name>.txt` and/or `<name>.asc` (the `.asc` byte for byte) into `users_dir`.
-pub(crate) fn write_member(users_dir: &Path, name: &str, keys: &ResolvedKeys) -> Result<(), Error> {
+/// Adds the age keys to `<name>.txt`, after what it already holds, and/or writes `<name>.asc` (byte
+/// for byte) in `users_dir`.
+pub(crate) fn write_keys(users_dir: &Path, name: &str, keys: &ResolvedKeys) -> Result<(), Error> {
     if !keys.age_keys.is_empty() {
-        let lines: Vec<String> = keys.age_keys.iter().map(|k| k.to_string()).collect();
-        let contents = format!("{}\n", lines.join("\n"));
         let txt = users_dir.join(format!("{name}.txt"));
+        let mut contents = match fs::read_to_string(&txt) {
+            Ok(contents) => contents,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(source) => return Err(io_path(&txt, source)),
+        };
+        if !contents.is_empty() && !contents.ends_with('\n') {
+            contents.push('\n');
+        }
+        for key in &keys.age_keys {
+            contents.push_str(&format!("{key}\n"));
+        }
         paths::atomic_write(&txt, contents.as_bytes(), None)
             .map_err(|source| io_path(&txt, source))?;
     }
@@ -218,14 +228,14 @@ mod tests {
     }
 
     #[test]
-    fn write_member_names_the_file_it_cannot_write() {
+    fn write_keys_names_the_file_it_cannot_write() {
         let dir = tempfile::tempdir().unwrap();
         let keys = ResolvedKeys {
             age_keys: vec![x25519::Identity::generate().to_public()],
             gpg: None,
         };
 
-        let err = write_member(&dir.path().join("missing"), "alice", &keys).unwrap_err();
+        let err = write_keys(&dir.path().join("missing"), "alice", &keys).unwrap_err();
         assert!(matches!(err, Error::IoPath { .. }));
     }
 

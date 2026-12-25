@@ -3,7 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::audit::Event;
-use crate::context::{Context, Decrypted, write_epoch};
+use crate::context::{Context, write_epoch};
 use crate::epoch::Epoch;
 use crate::files::{ensure_ignored, read_plaintext, read_repo_file, write_repo_file};
 use crate::keyring::{GpgKey, ResolvedKeys};
@@ -17,6 +17,9 @@ const GITATTRIBUTES_LINES: [&str; 4] = [
     ".amaga/audit.jsonl merge=union",
     ".gitignore merge=union",
 ];
+
+// Tells someone who finds `.amaga/` what it is and how to join.
+const README: &str = include_str!("amaga_readme.md");
 
 /// `git-amaga keygen [PATH]` (plan 7).
 pub fn cmd_keygen(dir: &Path, path: Option<&Path>) -> Result<age::x25519::Recipient, Error> {
@@ -60,7 +63,8 @@ pub fn cmd_init(dir: &Path, name: &str, keys: &[String]) -> Result<Option<GpgKey
         path: users_dir.display().to_string(),
         source,
     })?;
-    users::write_member(&users_dir, name, &resolved)?;
+    users::write_keys(&users_dir, name, &resolved)?;
+    write_repo_file(&root, ".amaga/README.md", README.as_bytes(), None)?;
 
     let members = users::Members::from([(name.to_string(), users::member_from_keys(&resolved))]);
     let first_epoch = Epoch::generate(users::recipients(&members));
@@ -163,28 +167,14 @@ pub fn cmd_seal(dir: &Path, force: bool, args: &[String]) -> Result<Outcome, Err
 
     let selected = secret_paths_for(&ctx, args, true, &mut outcome.warnings)?;
     ctx.require_secrets_up_to_date(&selected)?;
+    // Every state is checked before anything is written, so one refusal changes nothing.
+    let mut chosen = Vec::new();
     for sp in selected {
         let ciphertext = read_repo_file(&ctx.root, &sp.ciphertext)?;
-        let Decrypted {
-            header: old_header,
-            body: old_body,
-            epoch: old_epoch,
-            partition,
-        } = ctx.decrypt(&sp.ciphertext, &ciphertext)?;
-        ensure_ignored(&ctx.root, &sp.plaintext)?;
-        let Some(local) = read_plaintext(&ctx.root, &sp.plaintext)? else {
-            continue;
-        };
-
-        let state = secret::plaintext_state(
-            Some(&local),
-            &old_body,
-            ctx.base.get(&sp.plaintext).copied(),
-        );
-        if state == secret::PlaintextState::InSync {
-            ctx.set_base(&sp.plaintext, &old_body)?;
-            continue;
-        }
+        let old = ctx.decrypt(&sp.ciphertext, &ciphertext)?;
+        let local = read_plaintext(&ctx.root, &sp.plaintext)?;
+        let base = ctx.base.get(&sp.plaintext).copied();
+        let state = secret::plaintext_state(local.as_deref(), &old.body, base);
         if matches!(
             state,
             secret::PlaintextState::Outdated | secret::PlaintextState::Conflict
@@ -192,20 +182,32 @@ pub fn cmd_seal(dir: &Path, force: bool, args: &[String]) -> Result<Outcome, Err
             if !force {
                 return Err(Error::SealRefused(sp.plaintext, state));
             }
-            if !old_header.exposed_to.is_empty() {
+            if !old.header.exposed_to.is_empty() {
                 outcome.warnings.push(Warning::ExposureCleared {
                     plaintext: sp.plaintext.clone(),
-                    members: old_header.exposed_to.len(),
+                    members: old.header.exposed_to.len(),
                 });
             }
         }
+        chosen.push((sp, old, local, state));
+    }
+
+    for (sp, old, local, state) in chosen {
+        ensure_ignored(&ctx.root, &sp.plaintext)?;
+        let Some(local) = local else {
+            continue;
+        };
+        if state == secret::PlaintextState::InSync {
+            ctx.set_base(&sp.plaintext, &old.body)?;
+            continue;
+        }
 
         let new_header = secret::next_header(
-            Some((&old_header, &old_epoch.members)),
+            Some((&old.header, &old.epoch.members)),
             true,
-            &ctx.current_epoch(&partition)?.members,
+            &ctx.current_epoch(&old.partition)?.members,
         );
-        let new_ciphertext = ctx.encrypt(&partition, &new_header, &local)?;
+        let new_ciphertext = ctx.encrypt(&old.partition, &new_header, &local)?;
         write_repo_file(&ctx.root, &sp.ciphertext, &new_ciphertext, None)?;
         ctx.set_base(&sp.plaintext, &local)?;
         ctx.audit("secret.updated", &sp.plaintext)?;
@@ -223,29 +225,33 @@ pub fn cmd_open(dir: &Path, force: bool, args: &[String]) -> Result<Outcome, Err
     // Every attribute is checked before anything is written (ADR-0019).
     let plaintexts: Vec<&str> = secrets.iter().map(|sp| sp.plaintext.as_str()).collect();
     let attributes = mode::attributes(&ctx.root, &plaintexts)?;
+    // So is every state: one refusal opens nothing.
+    let mut chosen = Vec::new();
     for (sp, attribute) in secrets.into_iter().zip(attributes) {
         let ciphertext = read_repo_file(&ctx.root, &sp.ciphertext)?;
         let body = ctx.decrypt(&sp.ciphertext, &ciphertext)?.body;
         if git::is_tracked(&ctx.root, &sp.plaintext)? {
             return Err(Error::PlaintextTracked(sp.plaintext));
         }
-        ensure_ignored(&ctx.root, &sp.plaintext)?;
-
         let local = read_plaintext(&ctx.root, &sp.plaintext)?;
-        let state = secret::plaintext_state(
-            local.as_deref(),
-            &body,
-            ctx.base.get(&sp.plaintext).copied(),
-        );
-        match state {
-            secret::PlaintextState::InSync => {
-                ctx.set_base(&sp.plaintext, &body)?;
-                continue;
-            }
-            secret::PlaintextState::Modified | secret::PlaintextState::Conflict if !force => {
-                return Err(Error::OpenRefused(sp.plaintext, state));
-            }
-            _ => {}
+        let base = ctx.base.get(&sp.plaintext).copied();
+        let state = secret::plaintext_state(local.as_deref(), &body, base);
+        if !force
+            && matches!(
+                state,
+                secret::PlaintextState::Modified | secret::PlaintextState::Conflict
+            )
+        {
+            return Err(Error::OpenRefused(sp.plaintext, state));
+        }
+        chosen.push((sp, attribute, body, state));
+    }
+
+    for (sp, attribute, body, state) in chosen {
+        ensure_ignored(&ctx.root, &sp.plaintext)?;
+        if state == secret::PlaintextState::InSync {
+            ctx.set_base(&sp.plaintext, &body)?;
+            continue;
         }
 
         let file_mode = mode::choose(attribute, mode::existing(&ctx.root, &sp.plaintext)?);
@@ -261,18 +267,23 @@ pub fn cmd_close(dir: &Path, args: &[String]) -> Result<Outcome, Error> {
     let mut ctx = Context::load(dir)?;
     let mut outcome = Outcome::default();
 
+    // Every state is checked before anything is deleted, so one refusal closes nothing.
+    let mut chosen = Vec::new();
     for sp in secret_paths_for(&ctx, args, true, &mut outcome.warnings)? {
         let Some(local) = read_plaintext(&ctx.root, &sp.plaintext)? else {
             continue;
         };
         let ciphertext = read_repo_file(&ctx.root, &sp.ciphertext)?;
         let body = ctx.decrypt(&sp.ciphertext, &ciphertext)?.body;
-
-        let state =
-            secret::plaintext_state(Some(&local), &body, ctx.base.get(&sp.plaintext).copied());
+        let base = ctx.base.get(&sp.plaintext).copied();
+        let state = secret::plaintext_state(Some(&local), &body, base);
         if state != secret::PlaintextState::InSync {
             return Err(Error::CloseRefused(sp.plaintext, state));
         }
+        chosen.push(sp);
+    }
+
+    for sp in chosen {
         fs::remove_file(ctx.root.join(&sp.plaintext)).map_err(|source| Error::IoPath {
             path: sp.plaintext.clone(),
             source,

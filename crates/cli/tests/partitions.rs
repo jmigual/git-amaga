@@ -778,3 +778,29 @@ fn partition_move_checks_the_target_and_skips_secrets_already_there() {
     );
     assert_eq!(read(&repo, "d.env.amaga"), d_back);
 }
+
+#[test]
+fn membership_commands_say_what_they_did() {
+    let (repo, _identity) = repo_with_alice();
+    let (bob_key, _) = second_identity(&repo, "bob");
+    let (carol_key, _) = second_identity(&repo, "carol");
+    let expect = |args: &[&str], line: &str| {
+        let output = repo.run(args);
+        output.assert_success();
+        assert_eq!(stdout(&output), format!("{line}\n"));
+    };
+
+    expect(&["user", "add", "bob", &bob_key], "added bob to default");
+    expect(
+        &["partition", "create", "prod", "alice"],
+        "created partition prod: alice",
+    );
+    expect(
+        &["partition", "add", "prod", "bob"],
+        "added bob to partition prod",
+    );
+    expect(
+        &["user", "add", "--partition", "prod", "carol", &carol_key],
+        "added carol to prod",
+    );
+}

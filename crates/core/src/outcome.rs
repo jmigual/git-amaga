@@ -46,11 +46,13 @@ pub enum Warning {
         /// The listed name.
         name: String,
     },
-    /// A managed secret with an invalid path was left out of a command that lists them all.
+    /// The local gpg keyring could not be listed, so a gpg key on this computer may be missing.
+    GpgKeyringUnavailable(Error),
+    /// A managed secret with an invalid path or label was left out of a command that lists them all.
     Skipped {
         /// The `.amaga` path.
         path: String,
-        /// Why the path is invalid.
+        /// Why.
         error: Error,
     },
 }
@@ -83,9 +85,31 @@ impl fmt::Display for Warning {
                 f,
                 "partition '{partition}' lists '{name}', who is not in .amaga/users; it grants nothing"
             ),
+            Self::GpgKeyringUnavailable(error) => {
+                write!(f, "could not list your gpg secret keys: {error}")
+            }
             Self::Skipped { path, error } => write!(f, "skipping '{path}': {error}"),
         }
     }
+}
+
+/// One secret whose plaintext differs from its `.amaga` file.
+#[derive(Debug)]
+pub struct SecretDiff {
+    /// The plaintext path, relative to the directory the command ran in.
+    pub path: String,
+    /// The unified diff from the repository's contents to the local ones; `None` if either is not
+    /// text.
+    pub unified: Option<String>,
+}
+
+/// The result of `diff`.
+#[derive(Debug, Default)]
+pub struct Diffs {
+    /// The secrets that differ.
+    pub changed: Vec<SecretDiff>,
+    /// Problems that did not stop the command.
+    pub warnings: Vec<Warning>,
 }
 
 /// The result of `rotate` and `user remove`.
@@ -93,6 +117,17 @@ impl fmt::Display for Warning {
 pub struct Rotation {
     /// The secrets that were re-encrypted, in write order.
     pub written: Vec<Reencrypted>,
+    /// Problems that did not stop the command.
+    pub warnings: Vec<Warning>,
+}
+
+/// The result of `user add-key`.
+#[derive(Debug)]
+pub struct KeyAdded {
+    /// The GPG key that was added, if any.
+    pub gpg: Option<GpgKey>,
+    /// The partitions the new keys can read now.
+    pub partitions: Vec<String>,
     /// Problems that did not stop the command.
     pub warnings: Vec<Warning>,
 }
@@ -119,6 +154,97 @@ pub struct Reencrypted {
     pub exposed_to: Vec<String>,
 }
 
+/// A member's public key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PublicKey {
+    /// An `age1…` recipient.
+    Age(String),
+    /// An OpenPGP key.
+    Gpg {
+        /// The primary key fingerprint.
+        fpr: String,
+        /// The first user ID.
+        uid: String,
+    },
+}
+
+/// One member in a [`UserList`].
+#[derive(Debug)]
+pub struct User {
+    /// The member's name.
+    pub name: String,
+    /// Whether an identity on this computer belongs to them.
+    pub you: bool,
+    /// Their keys, age first.
+    pub keys: Vec<PublicKey>,
+    /// The partitions that list them.
+    pub partitions: Vec<String>,
+}
+
+/// The result of `user list`.
+#[derive(Debug)]
+pub struct UserList {
+    /// Every member, by name.
+    pub users: Vec<User>,
+    /// Problems that did not stop the command.
+    pub warnings: Vec<Warning>,
+}
+
+/// One partition in a [`PartitionList`].
+#[derive(Debug)]
+pub struct PartitionInfo {
+    /// The partition's name.
+    pub name: String,
+    /// The names it lists.
+    pub members: Vec<String>,
+    /// The `.amaga` paths of its secrets, relative to the directory the command ran in.
+    pub secrets: Vec<String>,
+}
+
+/// The result of `partition list`.
+#[derive(Debug)]
+pub struct PartitionList {
+    /// Every partition, by name.
+    pub partitions: Vec<PartitionInfo>,
+    /// Problems that did not stop the command.
+    pub warnings: Vec<Warning>,
+}
+
+/// A key whose secret half is on this computer.
+#[derive(Debug)]
+pub struct LocalKey {
+    /// Its public key.
+    pub key: PublicKey,
+    /// The identity file that holds it; `None` for a gpg key.
+    pub path: Option<String>,
+    /// Whether it is a revoked, expired or disabled gpg key, which cannot be added.
+    pub unusable: bool,
+    /// The member it belongs to.
+    pub user: Option<String>,
+}
+
+/// A key a member has in the repository.
+#[derive(Debug)]
+pub struct EnrolledKey {
+    /// The member's name.
+    pub user: String,
+    /// Their public key.
+    pub key: PublicKey,
+    /// Whether its secret half is on this computer.
+    pub local: bool,
+}
+
+/// The result of `keys`.
+#[derive(Debug)]
+pub struct KeyReport {
+    /// The keys on this computer: the identity file's, then the gpg keyring's.
+    pub local: Vec<LocalKey>,
+    /// The members' keys; `None` outside an initialized repository.
+    pub enrolled: Option<Vec<EnrolledKey>>,
+    /// Problems that did not stop the command.
+    pub warnings: Vec<Warning>,
+}
+
 /// How serious a secret's status is; the derived order puts errors first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -135,7 +261,7 @@ pub enum Level {
 pub struct SecretStatus {
     /// The worst level among the messages.
     pub level: Level,
-    /// The `.amaga` path.
+    /// The `.amaga` path, relative to the directory the command ran in, as in the messages.
     pub path: String,
     /// The partition in the label; empty when the label could not be read.
     pub partition: String,
