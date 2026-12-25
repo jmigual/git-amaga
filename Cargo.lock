@@ -1258,7 +1258,7 @@ dependencies = [
 
 [[package]]
 name = "git-amaga"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "age",
  "clap",
@@ -1270,7 +1270,7 @@ dependencies = [
 
 [[package]]
 name = "git-amaga-core"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "age",
  "age-core",
