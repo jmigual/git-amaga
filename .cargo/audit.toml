@@ -2,18 +2,18 @@
 ignore = [
     # rsa (via pgp): Marvin timing attack on RSA private-key operations. git-amaga only
     # encrypts to RSA public keys; decryption runs in gpg. Drop once pgp moves to rsa 0.10
-    # (pgp 0.21.1 has not).
+    # (pgp 0.22.1 has not).
     "RUSTSEC-2023-0071",
     # crypto-bigint 0.5 (via pgp's elliptic-curve 0.13): constant-time leaks, fixed only in
     # 0.7.6+. Sealing to a NIST or X448 ECDH subkey multiplies an ephemeral secret scalar, so a
     # co-resident timing observer could in theory recover that file key; Cv25519 and RSA are
-    # unaffected. Drop once pgp moves to elliptic-curve 0.14 (pgp 0.21 has not).
+    # unaffected. Drop once pgp moves to elliptic-curve 0.14 (pgp 0.22.1 has not).
     "RUSTSEC-2026-0387",
     # basic-toml (via age's i18n-embed-fl proc-macro): unmaintained, no vulnerability. Build
-    # time only; drop once age moves off it (age 0.12.1 has not).
+    # time only; drop once age moves off it (age 0.13.0 has not).
     "RUSTSEC-2026-0374",
-    # curve25519-dalek 4.1.3 (via pgp and age): wrong scalar products on the AVX-512 backend,
+    # curve25519-dalek 4.1.3 (via pgp): wrong scalar products on the AVX-512 backend,
     # which 4.x selects only in nightly builds; CI and release build on stable. Drop once pgp
-    # moves to curve25519-dalek 5.1+ (pgp 0.22.0 has not).
+    # moves to curve25519-dalek 5.1+ (pgp 0.22.1 has not).
     "RUSTSEC-2026-0620",
 ]

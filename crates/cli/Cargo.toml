@@ -24,3 +24,6 @@ tempfile.workspace = true
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }{ binary-ext }"
 pkg-fmt = "bin"
+
+[lints]
+workspace = true
