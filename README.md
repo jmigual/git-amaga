@@ -139,7 +139,8 @@ instead):
 mkdir -p ~/.local/share/man/man1 && curl -fsSL https://github.com/jmigual/git-amaga/releases/latest/download/git-amaga-man.tar.gz | tar -xz -C ~/.local/share/man/man1
 ```
 
-**Tab completion**, for both `git-amaga` and `git amaga`:
+**Tab completion**, for both `git-amaga` and `git amaga` (`git-amaga completions <shell> --help`
+shows these steps too):
 
 ```sh
 # bash (git amaga needs git's own completion too)
@@ -149,10 +150,18 @@ echo 'source ~/.local/share/bash-completion/completions/git-amaga' >> ~/.bashrc
 # zsh: any directory in $fpath, before compinit runs
 mkdir -p ~/.zfunc && git-amaga completions zsh > ~/.zfunc/_git-amaga
 # fish
+mkdir -p ~/.config/fish/completions
 git-amaga completions fish > ~/.config/fish/completions/git-amaga.fish
 ```
 
 For zsh, `~/.zshrc` needs `fpath=(~/.zfunc $fpath)` before `compinit`.
+
+PowerShell and Elvish complete `git-amaga` only, not `git amaga`. Add one line to the startup file:
+
+- PowerShell, in the file that `$PROFILE` names:
+  `git-amaga completions powershell | Out-String | Invoke-Expression`
+- Elvish, in `~/.config/elvish/rc.elv` (Windows: `%AppData%\elvish\rc.elv`):
+  `eval (git-amaga completions elvish | slurp)`
 
 The library is published as [`git-amaga-core`](https://docs.rs/git-amaga-core).
 

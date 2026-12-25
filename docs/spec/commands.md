@@ -61,7 +61,7 @@ At most one OpenPGP key (file or lookup) is allowed per member. It must pass 5.1
 | `import-git-crypt [--name <FPR>=<name>]…` | See 7.5 (ADR-0018). |
 | `dismiss [--user <name>]… [<path>…]` | ADR-0016. Refuse with `DismissNoTarget` when neither a path nor `--user` is given. No paths means every secret in the actor's partitions; no `--user` means every member in each secret's `exposed_to`. Stale guard for each selected secret's partition. Decrypt every selected secret first (abort before writing if any fails). A `--user` found in no selected secret's `exposed_to` is `NotExposed`; nothing is written. For each secret with something to dismiss: `next_header(Some((old, old members)), false, current members)`, remove the dismissed names, encrypt to its partition's current epoch, write atomically, audit `exposure.dismissed` per name. Other secrets are untouched. Plaintext and base are never touched. Prints `dismissed <path>`. |
 | `status` | See 7.2. |
-| `completions <shell>` | Print the completion script for `bash`, `elvish`, `fish`, `powershell` or `zsh`. Needs no repository. The bash script also defines `_git_amaga`, which git's own completion calls for `git amaga`; zsh and fish find `git-amaga`'s completion themselves. |
+| `completions <shell>` | Print the completion script for `bash`, `elvish`, `fish`, `powershell` or `zsh`. Needs no repository. The bash script also defines `_git_amaga`, which git's own completion calls for `git amaga`; zsh and fish find `git-amaga`'s completion themselves. Each shell is a subcommand, so `completions <shell> --help` shows the install steps for that shell. Without `<shell>`, the list of shells is printed to stderr with exit code 2. |
 
 ### 7.1 Re-encrypt (shared by `rotate`, `user remove` and `partition remove`)
 
