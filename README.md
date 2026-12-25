@@ -8,7 +8,7 @@ Encrypted secret files in Git, shared with a team through age or GPG keys.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/jmigual/git-amaga/blob/main/LICENSE)
 [![MSRV 1.88](https://img.shields.io/badge/MSRV-1.88-orange.svg)](https://github.com/jmigual/git-amaga/blob/main/Cargo.toml)
 
-> **Status: 0.4.1, not audited.** The on-disk formats and commands may still change before 1.0.
+> **Status: 0.5.0, not audited.** The on-disk formats and commands may still change before 1.0.
 > 0.2.0 and later (format version 2) cannot read repositories written by 0.1.0.
 > Read [Security model and limitations](#security-model-and-limitations) before trusting it with
 > production secrets.
@@ -375,7 +375,7 @@ to run in, returns typed results and never prints. It is published on
 [crates.io](https://crates.io/crates/git-amaga-core):
 
 ```toml
-git-amaga-core = "0.4"
+git-amaga-core = "0.5"
 ```
 
 ```rust
