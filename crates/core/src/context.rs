@@ -62,16 +62,8 @@ impl Context {
     }
 
     fn load_in(dir: &Path, root: PathBuf, tolerated: Option<&str>) -> Result<Self, Error> {
-        let unmerged_epoch = git::unmerged_paths(&root, &[".amaga/partitions", ".amaga/epochs"])?;
-        if !unmerged_epoch.is_empty() {
-            return Err(Error::UnmergedEpoch(unmerged_epoch.join(", ")));
-        }
-        let members = users::load_tolerating(&root.join(".amaga/users"), tolerated)?;
-        let partitions = partition::load(&root, &members)?;
-        let age_identities = match identity::configured_identity_path(dir)? {
-            Some(path) => identity::load_identity_file(&path)?,
-            None => Vec::new(),
-        };
+        let (members, partitions) = load_membership(&root, tolerated)?;
+        let age_identities = identity::load_configured(dir)?.map_or_else(Vec::new, |(_, ids)| ids);
         let (actor, gpg_fprs) =
             identity::find_actor(&members, &age_identities, gpg::held_fingerprints)?;
         let base_path = git::git_path(dir, "amaga-base")?;
@@ -377,6 +369,20 @@ impl Context {
             ..Default::default()
         })
     }
+}
+
+/// The users and partitions, which need no identity; refuses while they are unmerged (plan 7).
+pub(crate) fn load_membership(
+    root: &Path,
+    tolerated: Option<&str>,
+) -> Result<(users::Members, Partitions), Error> {
+    let unmerged = git::unmerged_paths(root, &[".amaga/partitions", ".amaga/epochs"])?;
+    if !unmerged.is_empty() {
+        return Err(Error::UnmergedEpoch(unmerged.join(", ")));
+    }
+    let members = users::load_tolerating(&root.join(".amaga/users"), tolerated)?;
+    let partitions = partition::load(root, &members)?;
+    Ok((members, partitions))
 }
 
 // Stale means a different set of keys; member names are only labels (plan 5.2).

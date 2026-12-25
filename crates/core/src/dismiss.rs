@@ -1,6 +1,5 @@
 //! `git-amaga dismiss` (plan 7, ADR-0016).
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::Error;
@@ -20,9 +19,7 @@ pub fn cmd_dismiss(dir: &Path, users: &[String], args: &[String]) -> Result<Outc
     let ctx = Context::load(dir)?;
     let mut outcome = Outcome::default();
 
-    let mut seen = BTreeSet::new();
-    let mut targets = secret_paths_for(&ctx, args, false, &mut outcome.warnings)?;
-    targets.retain(|sp| seen.insert(sp.ciphertext.clone()));
+    let targets = secret_paths_for(&ctx, args, false, &mut outcome.warnings)?;
     ctx.require_secrets_up_to_date(&targets)?;
     let mut decrypted = Vec::new();
     for sp in targets {
@@ -87,6 +84,8 @@ fn dismissed_header(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
 
     fn recipients(pairs: &[(&str, &str)]) -> Recipients {

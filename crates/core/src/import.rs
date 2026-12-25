@@ -298,7 +298,7 @@ fn write_members(
     let users_dir = ctx.root.join(".amaga/users");
     let mut written = Vec::new();
     for (name, mut resolved) in new_users {
-        users::write_member(&users_dir, &name, &resolved)?;
+        users::write_keys(&users_dir, &name, &resolved)?;
         ctx.members
             .insert(name.clone(), users::member_from_keys(&resolved));
         let gpg = resolved

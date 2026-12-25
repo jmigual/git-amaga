@@ -40,6 +40,17 @@ fn resolve_configured_identity_path(
     default_path.is_file().then(|| default_path.to_path_buf())
 }
 
+/// The configured identity file and its identities; `None` if there is none.
+pub(crate) fn load_configured(
+    dir: &Path,
+) -> Result<Option<(PathBuf, Vec<x25519::Identity>)>, Error> {
+    let Some(path) = configured_identity_path(dir)? else {
+        return Ok(None);
+    };
+    let identities = load_identity_file(&path)?;
+    Ok(Some((path, identities)))
+}
+
 /// Parses every `AGE-SECRET-KEY-1…` line; strips `\r` (autocrlf), skips blanks and `#` comments.
 pub fn load_identity_file(path: &Path) -> Result<Vec<x25519::Identity>, Error> {
     let contents = fs::read_to_string(path).map_err(|source| Error::IoPath {

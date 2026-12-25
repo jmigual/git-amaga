@@ -147,3 +147,27 @@ fn keygen_in_an_unusable_c_directory_writes_and_configures_nothing() {
     let configured = repo.git(&["config", "--global", "--get", "amaga.identity"]);
     assert_eq!(configured.status.code(), Some(1), "amaga.identity is set");
 }
+
+#[test]
+fn status_paths_work_as_arguments_in_a_subfolder() {
+    let (repo, _identity) = repo_with_alice();
+    let sub = repo.path().join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    std::fs::write(sub.join("a.env"), b"a").unwrap();
+    std::fs::write(repo.path().join("b.env"), b"b").unwrap();
+    repo.run(&["add", "sub/a.env", "b.env"]).assert_success();
+    std::fs::write(sub.join("a.env"), b"a2").unwrap();
+
+    let status = repo.run_in(&sub, &["status"]);
+    let stdout = String::from_utf8_lossy(&status.stdout).into_owned();
+    assert!(
+        stdout.contains("ERROR a.env.amaga: 'a.env' has local edits"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("ok ../b.env.amaga: in sync"), "{stdout}");
+
+    repo.run_in(&sub, &["seal", "a.env.amaga"]).assert_success();
+    repo.run_in(&sub, &["close", "../b.env.amaga"])
+        .assert_success();
+    assert!(!repo.path().join("b.env").exists());
+}

@@ -1,6 +1,5 @@
 //! `git-amaga remove` (plan 7).
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
@@ -22,9 +21,7 @@ pub fn cmd_remove(dir: &Path, args: &[String]) -> Result<Outcome, Error> {
     let mut outcome = Outcome::default();
 
     // Everything is checked up front, so one bad path removes nothing.
-    let mut seen = BTreeSet::new();
-    let mut targets = secret_paths_for(&ctx, args, false, &mut outcome.warnings)?;
-    targets.retain(|sp| seen.insert(sp.ciphertext.clone()));
+    let targets = secret_paths_for(&ctx, args, false, &mut outcome.warnings)?;
     for sp in &targets {
         let body = read_repo_file(&ctx.root, &sp.ciphertext)
             .and_then(|ciphertext| ctx.decrypt(&sp.ciphertext, &ciphertext))

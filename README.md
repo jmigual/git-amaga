@@ -139,6 +139,21 @@ instead):
 mkdir -p ~/.local/share/man/man1 && curl -fsSL https://github.com/jmigual/git-amaga/releases/latest/download/git-amaga-man.tar.gz | tar -xz -C ~/.local/share/man/man1
 ```
 
+**Tab completion**, for both `git-amaga` and `git amaga`:
+
+```sh
+# bash (git amaga needs git's own completion too)
+mkdir -p ~/.local/share/bash-completion/completions
+git-amaga completions bash > ~/.local/share/bash-completion/completions/git-amaga
+echo 'source ~/.local/share/bash-completion/completions/git-amaga' >> ~/.bashrc
+# zsh: any directory in $fpath, before compinit runs
+mkdir -p ~/.zfunc && git-amaga completions zsh > ~/.zfunc/_git-amaga
+# fish
+git-amaga completions fish > ~/.config/fish/completions/git-amaga.fish
+```
+
+For zsh, `~/.zshrc` needs `fpath=(~/.zfunc $fpath)` before `compinit`.
+
 The library is published as [`git-amaga-core`](https://docs.rs/git-amaga-core).
 
 ## Quick start
@@ -152,7 +167,7 @@ git amaga add secrets/prod.env      # encrypts it and git-ignores the plaintext
 git add -A && git commit -m "Add prod secrets"
 ```
 
-Edit a plaintext, then `git amaga seal` and commit the changed `.amaga` file.
+Edit a plaintext, check it with `git amaga diff`, then `git amaga seal` and commit the changed `.amaga` file.
 
 ## Team workflow
 
@@ -168,6 +183,9 @@ git pull && git amaga open          # bob: decrypts the secrets to local plainte
 `user add` rewrites no secret, so bob can read every version committed under the current
 epoch, back to the last `rotate` or `user remove`. To keep that history from a newcomer, run
 `git amaga rotate` and commit before `user add`.
+
+The same person on a second computer runs `git amaga keygen` there and has
+`git amaga user add-key <name> age1…` run from the first one.
 
 A member with a GPG key is added by key ID, fingerprint or email from your local keyring, or by
 an exported `.asc` file:
@@ -201,22 +219,30 @@ Use `git amaga <command>` or `git-amaga <command>`.
 | Command | What it does |
 |---------|--------------|
 | `keygen [PATH]` | Create an age identity (default `~/.config/git-amaga/identity.txt`) and print its public key |
+| `keys` | The keys on this computer and the members' keys, and which ones match; asks for no PIN |
 | `init <name> [KEY…]` | Set up the repository with you as the first member; without a `KEY` it uses your age identity |
 | `add [--force] [--partition <p>] <path>…` | Encrypt a new secret and make sure its plaintext is ignored; the partition is `--partition`, else the `amaga-partition` attribute, else `default` |
 | `seal [--force] [<path>…]` | Re-encrypt local edits (alias `lock`) |
 | `open [--force] [<path>…]` | Decrypt secrets to local plaintext (alias `unlock`); the mode is the `amaga-mode` attribute, else the replaced file's, else 0600 |
+| `diff [<path>…]` | Show the edits that are not sealed yet; writes no decrypted copy |
 | `close [<path>…]` | Delete local plaintext that is already sealed (alias `shred`; deletes, does not overwrite) |
 | `status` | Members, partitions, per-secret state, problems and secrets that need rotation; exits 1 on errors |
+| `user list` | Every member with their keys and partitions, and which one is you; needs no key |
 | `user add [--partition <p>]… <name> <KEY>…` | Add a member to `default`, or to the given partitions: re-wrap their current epoch keys to them; no secret is rewritten |
+| `user add-key <name> <KEY>…` | Give a member another key, such as a second laptop's: re-wrap the current epoch keys of the partitions you share; no secret is rewritten |
 | `user remove <name>` | Remove a member from every partition, re-encrypt the partitions you are in, flag exposed secrets; other partitions are reported |
 | `rotate [--partition <p>]…` | Re-encrypt the named partitions (default: every partition you are in) under new epochs; also finishes an interrupted run |
+| `partition list` | Every partition with its members and secrets; needs no key |
 | `partition create <p> <member>…` | Create a partition with a new key, wrapped to those members (you need not be one) |
 | `partition add <p> <member>…` | Add members to a partition: re-wrap its current epoch key; no secret is rewritten |
 | `partition remove <p> <member>…` | Remove members from a partition, re-encrypt its secrets, flag exposed ones; the last member cannot be removed |
 | `partition move <p> <path>…` | Move secrets into partition `p`, flagging members of the old key that `p` lacks |
 | `import-git-crypt [--name <FPR>=<name>]…` | Migrate an unlocked git-crypt repository (see [Migrating from git-crypt](#migrating-from-git-crypt)) |
 | `dismiss [--user <name>]… [<path>…]` | Clear `NEEDS ROTATION` for those members (default all) and secrets (default all) without changing the plaintext; needs a path or `--user`; recorded in the audit log |
+| `completions <shell>` | Print a completion script for `bash`, `zsh`, `fish`, `powershell` or `elvish` (see [Install](#install)) |
 | `remove <path>…` | Stop managing a secret: deletes the `.amaga` file only, and the plaintext must be open and in sync so you keep a copy |
+
+A `<path>` can be a folder, except for `add`: it means every secret in that folder.
 
 Global option: `-C <path>` (`--repo <path>`) runs any command as if started in `<path>`, like
 `git -C`; relative paths and `KEY` files then resolve against it.
@@ -309,7 +335,7 @@ file. Two branches that edit the same `members` file can conflict as text, and t
 refuses until you take either side (`git checkout --ours -- <paths> && git add <paths>`, or edit
 a `members` file and `git add` it) and run `git amaga rotate`. A secret's label travels with its
 file, so `git mv` keeps its partition.
-Details are in [plan.md](https://github.com/jmigual/git-amaga/blob/main/docs/adrs/plan.md) section 8.
+Details are in [commands.md](https://github.com/jmigual/git-amaga/blob/main/docs/spec/commands.md) section 8.
 
 ## Security model and limitations
 
@@ -340,7 +366,7 @@ Details are in [plan.md](https://github.com/jmigual/git-amaga/blob/main/docs/adr
 - Merging a branch that predates a removal brings secrets that are still under an older epoch;
   `status` reports them as stale and `rotate` flags every key of that epoch the new one lacks.
 - `dismiss` is a human assertion recorded in the audit log, not a check.
-- The full threat model is in [plan.md](https://github.com/jmigual/git-amaga/blob/main/docs/adrs/plan.md) section 4.
+- The full threat model is in [threat-model.md](https://github.com/jmigual/git-amaga/blob/main/docs/spec/threat-model.md).
 
 ## Using the library
 
@@ -349,7 +375,7 @@ to run in, returns typed results and never prints. It is published on
 [crates.io](https://crates.io/crates/git-amaga-core):
 
 ```toml
-git-amaga-core = "0.2"
+git-amaga-core = "0.4"
 ```
 
 ```rust

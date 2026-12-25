@@ -73,6 +73,11 @@ pub(crate) fn grant(ctx: &mut Context, p: &str, names: &[String]) -> Result<(), 
     for name in names {
         ctx.audit_partition("partition.member_added", p, Some(name))?;
     }
+    rewrap(ctx, p)
+}
+
+// Re-wraps `p`'s current epoch (same key) to the current keys of its members.
+pub(crate) fn rewrap(ctx: &Context, p: &str) -> Result<(), Error> {
     let members = users::recipients(&ctx.partition_members(p)?);
     let epoch = ctx.current_epoch(p)?.with_members(members);
     ctx.write_epoch(p, &epoch)
@@ -157,9 +162,7 @@ pub fn cmd_partition_move(dir: &Path, name: &str, args: &[String]) -> Result<Out
     ctx.require_up_to_date(name)?;
     let mut outcome = Outcome::default();
 
-    let mut seen = BTreeSet::new();
-    let mut targets = secret_paths_for(&ctx, args, false, &mut outcome.warnings)?;
-    targets.retain(|sp| seen.insert(sp.ciphertext.clone()));
+    let targets = secret_paths_for(&ctx, args, false, &mut outcome.warnings)?;
     let mut moving = Vec::new();
     for sp in targets {
         let ciphertext = read_repo_file(&ctx.root, &sp.ciphertext)?;
