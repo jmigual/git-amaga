@@ -171,10 +171,9 @@ pub fn check_not_expired(asc: &AscKey) -> Result<(), CrateError> {
 }
 
 fn is_expired(created: Timestamp, sig: &Signature, now: u32) -> bool {
-    match sig.key_expiration_time() {
-        Some(d) if d.as_secs() > 0 => created.as_secs() as u64 + d.as_secs() as u64 <= now as u64,
-        _ => false,
-    }
+    sig.key_expiration_time()
+        .and_then(|d| d.as_secs())
+        .is_some_and(|secs| created.as_secs() as u64 + secs as u64 <= now as u64)
 }
 
 /// Wraps a file key to an OpenPGP encryption subkey as a `pgp` stanza (plan 5.2.1).

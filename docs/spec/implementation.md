@@ -9,13 +9,13 @@ Part of the [git-amaga plan](../adrs/plan.md); section numbers are the plan's.
 
 | Crate | Version | Use |
 |-------|---------|-----|
-| `age` | `0.12.1`, default features only | `x25519::Identity::generate` / `to_public` / `FromStr`, `Encryptor::with_recipients(iter of &dyn Recipient) -> Result<_, EncryptError>` with `wrap_output` followed by a **mandatory** `finish()`, and `Decryptor::new_buffered(&[u8])?.decrypt(iter of &dyn Identity)` → `read_to_end`. `Identity::to_string()` returns a `SecretString`; use `age::secrecy::ExposeSecret`. |
-| `age-core` | `0.12.0` | `format::{Stanza, FileKey}`, which `age` does not re-export. Must stay on the same minor version as `age` uses (0.12), so only one copy is compiled. Bump the two together. |
-| `pgp` (rPGP) | `0.20.0`, `default-features = false` | `SignedPublicKey`, `MessageBuilder`, `SymmetricKeyAlgorithm`, `SignatureType`, `KeyDetails` (5.1, 5.2.1). Dropping the default `bzip2` feature is fine: we only encrypt, without compression. MSRV 1.88. |
-| `rand` | `0.8` | `thread_rng()` for rPGP, which needs `rand 0.8` `CryptoRng + Rng`. Already in the tree via `age` and `pgp`. |
+| `age` | `0.13.0`, default features only | `x25519::Identity::generate` / `to_public` / `FromStr`, `Encryptor::with_recipients(iter of &dyn Recipient) -> Result<_, EncryptError>` with `wrap_output` followed by a **mandatory** `finish()`, and `Decryptor::new_buffered(&[u8])?.decrypt(iter of &dyn Identity)` → `read_to_end`. `Identity::to_string()` returns a `SecretString`; use `age::secrecy::ExposeSecret`. |
+| `age-core` | `0.13.0` | `format::{Stanza, FileKey}`, which `age` does not re-export. Must stay on the same minor version as `age` uses (0.13), so only one copy is compiled. Bump the two together. |
+| `pgp` (rPGP) | `0.22.1`, `default-features = false` | `SignedPublicKey`, `MessageBuilder`, `SymmetricKeyAlgorithm`, `SignatureType`, `KeyDetails` (5.1, 5.2.1). Dropping the default `bzip2` feature is fine: we only encrypt, without compression. MSRV 1.88. |
+| `rand` | `0.8` | `thread_rng()` for rPGP, which needs `rand 0.8` `CryptoRng + Rng`. Already in the tree via `pgp`. |
 | `clap` | `4.6.7` (`derive`) | CLI |
 | `serde` | `1.0.229` (`derive`) / `serde_json` `1.0.151` | header and audit line |
-| `sha2` | `0.10` | base hashes. 0.11.0 is the latest, but pin 0.10 because `age 0.12.1` already depends on it, so no second copy is compiled. |
+| `sha2` | `0.10` | base hashes. 0.11.0 is the latest, but pin 0.10 because `pgp` depends on it. `age 0.13` brings its own copy of 0.11. |
 | `clap_complete` | `4.6.12` | `completions` |
 | `similar` | `3.3.0` (`std`, `text`) | `diff`; no dependencies |
 | `thiserror` | `2.0.21` | typed errors |
