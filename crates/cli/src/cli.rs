@@ -121,10 +121,35 @@ pub(crate) enum Command {
     /// Show the members and the state and problems of every secret.
     Status,
     /// Print a shell completion script.
+    #[command(
+        subcommand_value_name = "SHELL",
+        subcommand_help_heading = "Shells",
+        disable_help_subcommand = true,
+        after_help = "Run `git-amaga completions <shell> --help` to see how to install it in that shell."
+    )]
     Completions {
-        /// The shell to print it for.
-        shell: Shell,
+        #[command(subcommand)]
+        shell: CompletionShell,
     },
+}
+
+#[derive(Clone, Copy, Subcommand)]
+pub(crate) enum CompletionShell {
+    /// Print the bash completion script.
+    #[command(after_help = BASH_INSTALL)]
+    Bash,
+    /// Print the Elvish completion script.
+    #[command(after_help = ELVISH_INSTALL)]
+    Elvish,
+    /// Print the fish completion script.
+    #[command(after_help = FISH_INSTALL)]
+    Fish,
+    /// Print the PowerShell completion script.
+    #[command(name = "powershell", after_help = POWERSHELL_INSTALL)]
+    PowerShell,
+    /// Print the zsh completion script.
+    #[command(after_help = ZSH_INSTALL)]
+    Zsh,
 }
 
 #[derive(Subcommand)]
@@ -198,6 +223,41 @@ pub(crate) enum PartitionCommand {
     },
 }
 
+const BASH_INSTALL: &str = "\
+Install (the ~/.bashrc line also gives `git amaga` completion):
+  mkdir -p ~/.local/share/bash-completion/completions
+  git-amaga completions bash > ~/.local/share/bash-completion/completions/git-amaga
+  echo 'source ~/.local/share/bash-completion/completions/git-amaga' >> ~/.bashrc
+
+Then open a new terminal. Write the file again after you update git-amaga.";
+
+const ELVISH_INSTALL: &str = r"Install: add this line to ~/.config/elvish/rc.elv (Windows: %AppData%\elvish\rc.elv):
+  eval (git-amaga completions elvish | slurp)
+
+Then open a new terminal. It completes `git-amaga` only, not `git amaga`.";
+
+const FISH_INSTALL: &str = "\
+Install (the file must be named git-amaga.fish):
+  mkdir -p ~/.config/fish/completions
+  git-amaga completions fish > ~/.config/fish/completions/git-amaga.fish
+
+Then open a new terminal. Write the file again after you update git-amaga.";
+
+const POWERSHELL_INSTALL: &str = "\
+Install: add this line to the file that $PROFILE names:
+  git-amaga completions powershell | Out-String | Invoke-Expression
+
+Then open a new terminal. It completes `git-amaga` only, not `git amaga`.";
+
+const ZSH_INSTALL: &str = "\
+Install (the file must be named _git-amaga):
+  mkdir -p ~/.zfunc
+  git-amaga completions zsh > ~/.zfunc/_git-amaga
+  # then add this line to ~/.zshrc, before compinit runs:
+  fpath=(~/.zfunc $fpath)
+
+Then open a new terminal. Write the file again after you update git-amaga.";
+
 // git's bash completion calls `_git_amaga` for `git amaga`; the generated function wants
 // `git-amaga` as the first word. zsh and fish find `git-amaga`'s own completion.
 const BASH_GIT_SUBCOMMAND: &str = r#"
@@ -209,7 +269,14 @@ _git_amaga() {
 }
 "#;
 
-pub(crate) fn completions(shell: Shell) -> String {
+pub(crate) fn completions(shell: CompletionShell) -> String {
+    let shell = match shell {
+        CompletionShell::Bash => Shell::Bash,
+        CompletionShell::Elvish => Shell::Elvish,
+        CompletionShell::Fish => Shell::Fish,
+        CompletionShell::PowerShell => Shell::PowerShell,
+        CompletionShell::Zsh => Shell::Zsh,
+    };
     let mut script = Vec::new();
     clap_complete::generate(shell, &mut Cli::command(), "git-amaga", &mut script);
     let mut script = String::from_utf8_lossy(&script).into_owned();
@@ -223,9 +290,33 @@ pub(crate) fn completions(shell: Shell) -> String {
 
 #[cfg(test)]
 mod tests {
-    use clap::CommandFactory;
+    use clap::error::ErrorKind;
+    use clap::{CommandFactory, Parser, ValueEnum};
+    use clap_complete::Shell;
 
     use super::Cli;
+
+    #[test]
+    fn completions_help_shows_the_install_steps_of_that_shell_only() {
+        let names: Vec<String> = Shell::value_variants()
+            .iter()
+            .map(Shell::to_string)
+            .collect();
+        for shell in &names {
+            let error = Cli::try_parse_from(["git-amaga", "completions", shell, "--help"])
+                .err()
+                .unwrap();
+            assert_eq!(error.kind(), ErrorKind::DisplayHelp);
+            let help = error.to_string();
+            for name in &names {
+                let step = format!("git-amaga completions {name} ");
+                let steps = help
+                    .lines()
+                    .filter(|line| line.starts_with("  ") && line.contains(&step));
+                assert_eq!(steps.count(), usize::from(name == shell), "{name}: {help}");
+            }
+        }
+    }
 
     #[test]
     fn man_pages_cover_the_command_and_its_subcommands() {
