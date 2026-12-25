@@ -2,7 +2,8 @@
 
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
+use clap_complete::Shell;
 
 #[derive(Parser)]
 #[command(
@@ -25,6 +26,8 @@ pub(crate) enum Command {
         /// Where to write the identity (default: ~/.config/git-amaga/identity.txt).
         path: Option<PathBuf>,
     },
+    /// Show the keys on this computer and the keys in this repository, and which ones match.
+    Keys,
     /// Initialize this repository: create the first member and the managed state.
     Init {
         /// The new member's name.
@@ -51,7 +54,7 @@ pub(crate) enum Command {
         /// Seal an `Outdated`/`Conflict` plaintext, overwriting the repository version.
         #[arg(long)]
         force: bool,
-        /// Plaintext or `.amaga` paths to seal (default: every secret whose plaintext exists).
+        /// Plaintext or `.amaga` paths, or folders, to seal (default: every secret whose plaintext exists).
         paths: Vec<String>,
     },
     /// Decrypt secrets to local plaintext.
@@ -63,22 +66,28 @@ pub(crate) enum Command {
         /// Discard local edits and take the repository version.
         #[arg(long)]
         force: bool,
-        /// Plaintext or `.amaga` paths to open (default: every secret).
+        /// Plaintext or `.amaga` paths, or folders, to open (default: every secret).
+        paths: Vec<String>,
+    },
+    /// Show local plaintext edits that are not sealed yet.
+    Diff {
+        /// Plaintext or `.amaga` paths, or folders, to compare (default: every secret whose
+        /// plaintext exists).
         paths: Vec<String>,
     },
     /// Delete local plaintext once it is sealed.
     #[command(visible_alias = "shred")]
     Close {
-        /// Plaintext or `.amaga` paths to close (default: every secret whose plaintext exists).
+        /// Plaintext or `.amaga` paths, or folders, to close (default: every secret whose plaintext exists).
         paths: Vec<String>,
     },
     /// Stop managing secrets: delete their `.amaga` files but keep the plaintext.
     Remove {
-        /// Plaintext or `.amaga` paths to remove.
+        /// Plaintext or `.amaga` paths, or folders, to remove.
         #[arg(required = true)]
         paths: Vec<String>,
     },
-    /// Add a member to partitions, or remove one and re-encrypt the partitions you are in.
+    /// List, add or remove members.
     User {
         #[command(subcommand)]
         command: UserCommand,
@@ -99,7 +108,7 @@ pub(crate) enum Command {
         /// Members to dismiss (with paths only: every member flagged in those secrets).
         #[arg(long = "user", value_name = "NAME")]
         users: Vec<String>,
-        /// Plaintext or `.amaga` paths (with --user only: every secret).
+        /// Plaintext or `.amaga` paths, or folders (with --user only: every secret).
         paths: Vec<String>,
     },
     /// Migrate an unlocked git-crypt repository: its files become secrets and its key holders
@@ -111,10 +120,17 @@ pub(crate) enum Command {
     },
     /// Show the members and the state and problems of every secret.
     Status,
+    /// Print a shell completion script.
+    Completions {
+        /// The shell to print it for.
+        shell: Shell,
+    },
 }
 
 #[derive(Subcommand)]
 pub(crate) enum UserCommand {
+    /// List the members with their keys and partitions (needs no key).
+    List,
     /// Add a member: re-wrap the current epoch key to them (no secret is rewritten).
     Add {
         /// The new member's name.
@@ -127,6 +143,15 @@ pub(crate) enum UserCommand {
         #[arg(long = "partition", value_name = "NAME")]
         partitions: Vec<String>,
     },
+    /// Give a member another key, such as a second laptop's (no secret is rewritten).
+    AddKey {
+        /// The member.
+        name: String,
+        /// `age1…` recipients, an armored OpenPGP public key file (`.asc`), or a key in the local
+        /// gpg keyring (key ID, fingerprint, email or user ID).
+        #[arg(required = true)]
+        keys: Vec<String>,
+    },
     /// Remove a member, re-encrypt the secrets of your partitions and flag the ones they could read.
     Remove {
         /// The member to remove.
@@ -136,6 +161,8 @@ pub(crate) enum UserCommand {
 
 #[derive(Subcommand)]
 pub(crate) enum PartitionCommand {
+    /// List the partitions with their members and secrets (needs no key).
+    List,
     /// Create a partition with a new key, wrapped to the listed members.
     Create {
         /// The new partition's name.
@@ -157,7 +184,7 @@ pub(crate) enum PartitionCommand {
     Move {
         /// The target partition.
         name: String,
-        /// Plaintext or `.amaga` paths to move.
+        /// Plaintext or `.amaga` paths, or folders, to move.
         #[arg(required = true)]
         paths: Vec<String>,
     },
@@ -169,6 +196,29 @@ pub(crate) enum PartitionCommand {
         #[arg(required = true)]
         members: Vec<String>,
     },
+}
+
+// git's bash completion calls `_git_amaga` for `git amaga`; the generated function wants
+// `git-amaga` as the first word. zsh and fish find `git-amaga`'s own completion.
+const BASH_GIT_SUBCOMMAND: &str = r#"
+_git_amaga() {
+    local i=${__git_cmd_idx:-1}
+    COMP_WORDS=(git-amaga "${COMP_WORDS[@]:i+1}")
+    COMP_CWORD=$((COMP_CWORD - i))
+    _git__amaga git-amaga "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD-1]}"
+}
+"#;
+
+pub(crate) fn completions(shell: Shell) -> String {
+    let mut script = Vec::new();
+    clap_complete::generate(shell, &mut Cli::command(), "git-amaga", &mut script);
+    let mut script = String::from_utf8_lossy(&script).into_owned();
+    if shell == Shell::Bash {
+        // clap_complete 4.6 spells the `-` of a binary's name in two ways, so subcommands never match.
+        script = script.replace("git__subcmd__amaga", "git__amaga");
+        script.push_str(BASH_GIT_SUBCOMMAND);
+    }
+    script
 }
 
 #[cfg(test)]

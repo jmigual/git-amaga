@@ -109,7 +109,7 @@ pub fn lookup(spec: &str) -> Result<String, Error> {
     let listing = run_gpg(&["--list-keys", "--with-colons", "--", &wrap_email(spec)])?;
     let stderr = String::from_utf8_lossy(&listing.stderr);
     let keys = if listing.status.success() {
-        parse_listing(&String::from_utf8_lossy(&listing.stdout))
+        parse_listing(&String::from_utf8_lossy(&listing.stdout), "pub")
     } else {
         Vec::new()
     };
@@ -127,6 +127,19 @@ pub fn lookup(spec: &str) -> Result<String, Error> {
         return Err(not_found(spec, &String::from_utf8_lossy(&export.stderr)));
     }
     String::from_utf8(export.stdout).map_err(|e| Error::GpgKeyParse(e.to_string()))
+}
+
+/// The secret keys in the local gpg keyring, smartcard stubs included. Asks for no PIN.
+pub(crate) fn secret_keys() -> Result<Vec<ListedKey>, Error> {
+    let listing = run_gpg(&["--list-secret-keys", "--with-colons"])?;
+    if !listing.status.success() {
+        let stderr = String::from_utf8_lossy(&listing.stderr).trim().to_string();
+        return Err(Error::Io(io::Error::other(stderr)));
+    }
+    Ok(parse_listing(
+        &String::from_utf8_lossy(&listing.stdout),
+        "sec",
+    ))
 }
 
 fn run_gpg(args: &[&str]) -> Result<Output, Error> {
@@ -159,23 +172,23 @@ fn wrap_email(spec: &str) -> String {
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
-struct ListedKey {
-    fpr: String,
-    uid: String,
+pub(crate) struct ListedKey {
+    pub(crate) fpr: String,
+    pub(crate) uid: String,
     // Revoked, expired or disabled: it can never be added, so it must not count as a match.
-    unusable: bool,
+    pub(crate) unusable: bool,
 }
 
-// Each `pub` record starts a key (validity `r`/`e` in field 2, `D` in the capabilities in field
-// 12 mark it unusable); only the first `fpr` after it is the primary's (later ones follow `sub`
-// records); the first `uid` is kept.
-fn parse_listing(colons: &str) -> Vec<ListedKey> {
+// Each `record` (`pub`, or `sec` for secret keys) starts a key (validity `r`/`e` in field 2, `D` in
+// the capabilities in field 12 mark it unusable); only the first `fpr` after it is the primary's
+// (later ones follow subkey records); the first `uid` is kept.
+fn parse_listing(colons: &str, record: &str) -> Vec<ListedKey> {
     let mut keys: Vec<ListedKey> = Vec::new();
     let mut awaiting_fpr = false;
     for line in colons.lines() {
         let fields: Vec<&str> = line.split(':').collect();
         let field9 = fields.get(9).copied().unwrap_or_default();
-        if fields[0] == "pub" {
+        if fields[0] == record {
             keys.push(ListedKey {
                 unusable: matches!(fields.get(1).copied(), Some("r" | "e"))
                     || fields.get(11).is_some_and(|caps| caps.contains('D')),
@@ -333,7 +346,7 @@ fpr:::::::::4444444444444444444444444444444444444444:\n";
         let line = |validity: &str, caps: &str| {
             format!("pub:{validity}:255:22:AAAA:1700000000:::u:::{caps}:::::ed25519:::0:\n")
         };
-        let usable = |validity, caps| !parse_listing(&line(validity, caps))[0].unusable;
+        let usable = |validity, caps| !parse_listing(&line(validity, caps), "pub")[0].unusable;
 
         assert!(usable("u", "scESC"));
         assert!(usable("-", "scESC"));
@@ -361,7 +374,7 @@ fpr:::::::::4444444444444444444444444444444444444444:\n";
 
     #[test]
     fn parse_listing_takes_the_primary_fpr_not_the_subkey_fpr() {
-        let keys = parse_listing(ONE_KEY);
+        let keys = parse_listing(ONE_KEY, "pub");
         assert_eq!(
             keys,
             [ListedKey {
@@ -374,7 +387,7 @@ fpr:::::::::4444444444444444444444444444444444444444:\n";
 
     #[test]
     fn parse_listing_separates_two_keys_and_keeps_the_first_uid() {
-        let keys = parse_listing(TWO_KEYS);
+        let keys = parse_listing(TWO_KEYS, "pub");
         assert_eq!(keys.len(), 2);
         assert_eq!(keys[0].fpr, "1".repeat(40));
         assert_eq!(keys[1].fpr, "3".repeat(40));
@@ -383,7 +396,7 @@ fpr:::::::::4444444444444444444444444444444444444444:\n";
 
     #[test]
     fn parse_listing_of_nothing_is_empty() {
-        assert!(parse_listing("").is_empty());
+        assert!(parse_listing("", "pub").is_empty());
     }
 
     #[test]
@@ -392,14 +405,14 @@ fpr:::::::::4444444444444444444444444444444444444444:\n";
             single_key("x", Vec::new(), ""),
             Err(Error::GpgKeyNotFound { .. })
         ));
-        match single_key("dup@example.invalid", parse_listing(TWO_KEYS), "") {
+        match single_key("dup@example.invalid", parse_listing(TWO_KEYS, "pub"), "") {
             Err(Error::GpgKeyAmbiguous { keys, .. }) => {
                 assert!(keys.contains(&"1".repeat(40)));
                 assert!(keys.contains(&"3".repeat(40)));
             }
             other => panic!("expected GpgKeyAmbiguous, got {:?}", other.map(|_| ())),
         }
-        assert!(single_key("x", parse_listing(ONE_KEY), "").is_ok());
+        assert!(single_key("x", parse_listing(ONE_KEY, "pub"), "").is_ok());
     }
 
     #[test]

@@ -120,10 +120,10 @@ fn is_ntfs_alias(component: &str) -> bool {
     stem == ".git" || stem == ".amaga" || short("git") || short("amaga")
 }
 
-/// Maps a `<path>` argument (plaintext or `.amaga` form) to repository-relative paths (plan 7):
-/// resolved against `prefix`; rejects paths outside the repo, with control characters, under
-/// `.git/`/`.amaga/`, or whose plaintext name ends in `.amaga`/`.amaga-tmp`.
-pub fn resolve_arg(prefix: &str, arg: &str) -> Result<SecretPath, Error> {
+/// The repository-relative path an argument names (plan 7), resolved against `prefix`; empty for
+/// the repository root. Rejects paths outside the repo, with control characters, or under
+/// `.git/`/`.amaga/`.
+pub fn repo_relative(prefix: &str, arg: &str) -> Result<String, Error> {
     let normalized_arg = normalize_separators(arg);
     if is_absolute_like(&normalized_arg) {
         return Err(Error::PathOutsideRepo(arg.to_string()));
@@ -145,14 +145,20 @@ pub fn resolve_arg(prefix: &str, arg: &str) -> Result<SecretPath, Error> {
             other => components.push(other),
         }
     }
-    if components.is_empty() {
-        return Err(Error::PathOutsideRepo(arg.to_string()));
-    }
     if components.iter().any(|c| is_managed_name(c)) {
         return Err(Error::PathManaged(arg.to_string()));
     }
+    Ok(components.join("/"))
+}
 
-    let repo_relative = components.join("/");
+/// Maps a `<path>` argument (plaintext or `.amaga` form) to repository-relative paths (plan 7),
+/// like [`repo_relative`]; also rejects the root, and a plaintext name that ends in
+/// `.amaga`/`.amaga-tmp`.
+pub fn resolve_arg(prefix: &str, arg: &str) -> Result<SecretPath, Error> {
+    let repo_relative = repo_relative(prefix, arg)?;
+    if repo_relative.is_empty() {
+        return Err(Error::PathOutsideRepo(arg.to_string()));
+    }
     let plaintext = repo_relative
         .strip_suffix(".amaga")
         .map(str::to_string)
@@ -166,6 +172,17 @@ pub fn resolve_arg(prefix: &str, arg: &str) -> Result<SecretPath, Error> {
         plaintext,
         ciphertext,
     })
+}
+
+/// `path` (repository-relative) as seen from `prefix`, as git prints paths: the inverse of
+/// [`repo_relative`].
+pub fn relative_to(prefix: &str, path: &str) -> String {
+    let from: Vec<&str> = prefix.split_terminator('/').collect();
+    let to: Vec<&str> = path.split('/').collect();
+    let common = (from.iter().zip(&to[..to.len() - 1]))
+        .take_while(|(a, b)| a == b)
+        .count();
+    "../".repeat(from.len() - common) + &to[common..].join("/")
 }
 
 const GITIGNORE_BEGIN: &[u8] = b"# BEGIN git-amaga";
@@ -284,6 +301,21 @@ pub fn ensure_lines_present(path: &Path, lines: &[&str]) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn relative_to_inverts_repo_relative() {
+        for (prefix, path, expected) in [
+            ("", "a/b.env", "a/b.env"),
+            ("a/", "a/b.env", "b.env"),
+            ("a/", "ab/c.env", "../ab/c.env"),
+            ("a/b/", "a/c.env", "../c.env"),
+            ("a/b/", "d.env", "../../d.env"),
+            ("a/", "a", "../a"),
+        ] {
+            assert_eq!(relative_to(prefix, path), expected);
+            assert_eq!(repo_relative(prefix, expected).unwrap(), path);
+        }
+    }
 
     #[test]
     fn resolve_arg_handles_plaintext_and_ciphertext_forms() {

@@ -109,6 +109,9 @@ fn keygen_then_init_creates_state() {
         public_key
     );
 
+    let readme = std::fs::read_to_string(repo.path().join(".amaga/README.md")).unwrap();
+    assert!(readme.contains("git amaga keygen"));
+
     let gitattributes = std::fs::read_to_string(repo.path().join(".gitattributes")).unwrap();
     assert!(gitattributes.contains("*.amaga binary"));
     assert!(gitattributes.contains(".amaga/audit.jsonl merge=union"));
@@ -2362,4 +2365,136 @@ fn version_flag_prints_the_package_version() {
 
     output.assert_success();
     assert!(String::from_utf8_lossy(&output.stdout).contains(env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
+fn a_closed_stdout_is_not_a_crash() {
+    let (repo, _identity) = repo_with_alice();
+
+    let output = repo.run_with_closed_stdout(&["status"]);
+
+    output.assert_success();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.is_empty(), "{stderr}");
+}
+
+#[test]
+fn a_refused_secret_stops_open_seal_and_close_before_anything_is_written() {
+    let (repo, _identity) = repo_with_alice();
+    let path = |name: &str| repo.path().join(name);
+    std::fs::write(path("a.env"), b"a1").unwrap();
+    std::fs::write(path("b.env"), b"b1").unwrap();
+    repo.run(&["add", "a.env", "b.env"]).assert_success();
+
+    std::fs::write(path("b.env"), b"b2").unwrap();
+    repo.run(&["close"]).assert_failure();
+    assert!(path("a.env").is_file());
+
+    std::fs::remove_file(path("a.env")).unwrap();
+    repo.run(&["open"]).assert_failure();
+    assert!(!path("a.env").exists());
+
+    // a.env is edited; b.env is edited on both sides.
+    std::fs::write(path("b.env"), b"b1").unwrap();
+    repo.run(&["open"]).assert_success();
+    let theirs = rotate_ciphertext(&repo, b"b3");
+    std::fs::write(path("b.env.amaga"), theirs).unwrap();
+    std::fs::write(path("b.env"), b"b2").unwrap();
+    std::fs::write(path("a.env"), b"a2").unwrap();
+    let before = std::fs::read(path("a.env.amaga")).unwrap();
+    repo.run(&["seal"]).assert_failure();
+    assert_eq!(std::fs::read(path("a.env.amaga")).unwrap(), before);
+}
+
+#[test]
+fn a_folder_argument_means_every_secret_in_it() {
+    let (repo, _identity) = repo_with_alice();
+    let path = |name: &str| repo.path().join(name);
+    std::fs::create_dir_all(path("prod/db")).unwrap();
+    std::fs::create_dir(path("prod-old")).unwrap();
+    let all = ["prod/a.env", "prod/db/b.env", "prod-old/c.env", "d.env"];
+    for name in all {
+        std::fs::write(path(name), name).unwrap();
+    }
+    let add: Vec<&str> = std::iter::once("add").chain(all).collect();
+    repo.run(&add).assert_success();
+    repo.run(&["close"]).assert_success();
+    let opened = || all.map(|name| path(name).exists());
+
+    // A secret named next to its folder is opened once.
+    let open = repo.run(&["open", "prod", "prod/a.env"]);
+    open.assert_success();
+    let stdout = String::from_utf8_lossy(&open.stdout).into_owned();
+    assert_eq!(stdout, "opened prod/a.env\nopened prod/db/b.env\n");
+    assert_eq!(opened(), [true, true, false, false]);
+
+    repo.run_in(&path("prod/db"), &["close", "."])
+        .assert_success();
+    assert_eq!(opened(), [true, false, false, false]);
+    repo.run(&["open", "."]).assert_success();
+    assert_eq!(opened(), [true; 4]);
+
+    std::fs::create_dir(path("empty")).unwrap();
+    let empty = repo.run(&["open", "empty"]);
+    empty.assert_failure();
+    assert!(String::from_utf8_lossy(&empty.stderr).contains("no managed secret in 'empty'"));
+}
+
+#[test]
+fn diff_shows_unsealed_edits_and_writes_nothing() {
+    let (repo, _identity) = repo_with_alice();
+    let path = |name: &str| repo.path().join(name);
+    for name in ["a.env", "b.env", "c.env"] {
+        std::fs::write(path(name), "x=1\n").unwrap();
+    }
+    repo.run(&["add", "a.env", "b.env", "c.env"])
+        .assert_success();
+    assert!(repo.run(&["diff"]).assert_success().stdout.is_empty());
+    std::fs::write(path("a.env"), "x=2\n").unwrap();
+    std::fs::write(path("b.env"), b"\xff").unwrap();
+    std::fs::remove_file(path("c.env")).unwrap();
+    let files = || std::fs::read_dir(repo.path()).unwrap().count();
+    let before = files();
+
+    let diff = repo.run(&["diff"]);
+
+    diff.assert_success();
+    assert_eq!(
+        String::from_utf8_lossy(&diff.stdout),
+        "--- a.env.amaga\n+++ a.env\n@@ -1 +1 @@\n-x=1\n+x=2\nb.env: binary contents differ\n"
+    );
+    assert_eq!(files(), before);
+    let one = repo.run(&["diff", "b.env"]);
+    assert_eq!(
+        String::from_utf8_lossy(&one.stdout),
+        "b.env: binary contents differ\n"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn bash_completes_git_amaga_subcommands() {
+    let repo = Repo::new();
+    let script = repo.run(&["completions", "bash"]);
+    script.assert_success();
+    let path = repo.path().join("completions.bash");
+    std::fs::write(&path, &script.stdout).unwrap();
+    let complete = r#"
+        source "$1"; shift
+        COMP_WORDS=("$@"); COMP_CWORD=$(($# - 1))
+        _git_amaga
+        echo "${COMPREPLY[*]}"
+    "#;
+
+    for (words, expected) in [
+        (["git", "amaga", "comp"].as_slice(), "completions"),
+        (&["git", "amaga", "user", "add"], "add add-key"),
+        (&["git", "amaga", "partition", "cr"], "create"),
+    ] {
+        let mut args = vec!["--norc", "-c", complete, "bash", path.to_str().unwrap()];
+        args.extend(words);
+        let output = repo.run_tool("bash", &args, &[]);
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert_eq!(stdout.trim(), expected, "{words:?}: {output:?}");
+    }
 }
